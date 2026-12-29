@@ -58,6 +58,11 @@
 - **[Taj C (forcequitOS) — worse_query](https://github.com/forcequitOS/worse_query)**（GNU GPL v3.0）：基于 App Group Caches 符号链接交换的沙盒访问通道
 - **[talltze — GlassKing](https://github.com/talltze/GlassKing)** & **[Mikasa-san — Samae](https://github.com/Mikasa-san/Samae)**（GNU GPL v3.0）：界面架构与构建脚本参考
 
+## Contributors
+
+- **[talltze](https://github.com/talltze)** — 项目维护与需求设计
+- **[Gemini](https://github.com/apps/gemini-code-assist)**（`gemini-code-assist[bot]`）— AI 协同开发与测试
+
 ## 免责声明
 
 SA 漫游测速与个人技术研究专项，风险自负。核心切卡与 APN 生成纯本地离线运行，仅在检查更新时请求 GitHub Releases，不收集隐私、不做遥测。Apple、iPhone、iOS、中国移动、中国联通、CMHK、CTM 等商标归各自权利人所有，本项目与其均无关联。
