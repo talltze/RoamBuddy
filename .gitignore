@@ -1,0 +1,9 @@
+build/
+.build/
+artifacts/
+dist/
+*.ipa
+*.tipa
+.DS_Store
+*.xcodeproj/
+xcuserdata/

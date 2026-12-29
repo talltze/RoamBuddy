@@ -1,0 +1,47 @@
+RoamBuddy (漫游助手 · Liquid Glass Edition) — Open Source Notices
+License: GNU General Public License v3.0 or later (GPL-3.0-or-later)
+
+Original Copyright (C) 2026 campsv (CarrierSwitch)
+Modifications & Liquid Glass UI Copyright (C) 2026 talltze & contributors
+
+1. CarrierSwitch (Original Upstream Project)
+   Author: campsv
+   Repository: https://github.com/campsv/CarrierSwitch (v1.5.0)
+   License: GPL-3.0-or-later
+   Contribution: Original dual-SIM Carrier Bundle symlink switching engine
+   (CarrierEngine / CarrierTelephony), CoreTelephony active data slot
+   detection, atomic replace & rollback safety invariants, backup isolation,
+   0555 directory lock probing, and host test suite.
+
+2. WQ Files (WQAccess 0.9.75 subset)
+   Author: Christoph Kolbicz (kolbicz) and contributors
+   Repository: https://github.com/kolbicz/WQFiles
+   License: GPL-3.0-or-later
+   Files (unmodified): Sources/ObjC/Vendor/WQAccess/*
+   Contribution: Dual-route sandbox access layer (worse_query + hotd0g),
+   LiveContainer App Group handling, safe chmod/rename/delete primitives.
+
+3. hotd0g
+   Author: Simon Münch (lostfnm)
+   Repository: https://github.com/lostfnm/hotd0g
+   License: GPL-3.0-or-later
+   Contribution: Siri Shortcuts VoiceShortcuts XPC + FileProvider bookmark
+   sandbox-extension mechanism used by WQHotdog.
+
+4. worse_query
+   Author: Taj C (forcequitOS)
+   Repository: https://github.com/forcequitOS/worse_query
+   License: GPL-3.0-or-later
+   Contribution: App Group Caches symlink sandbox-extension mechanism used by WQAccess.
+
+5. GlassKing & Samae (Liquid Glass UI Design Reference)
+   Authors: talltze (GlassKing), Mikasa-san (Samae)
+   Repositories:
+     - https://github.com/talltze/GlassKing
+     - https://github.com/Mikasa-san/Samae
+   License: GPL-3.0-or-later
+   Contribution: iOS 26 native SwiftUI Liquid Glass visual architecture,
+   zero-blur static aurora canvas, and direct clang/swiftc CI pipeline.
+
+This project is not affiliated with or endorsed by Apple Inc., China Mobile,
+CMHK, China Unicom, China Telecom, CBN, or CTM.

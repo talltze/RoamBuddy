@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<!-- 默认不声明任何 entitlement，避免与 LiveContainer / SideStore / 免费自签冲突；
+     LiveContainer 运行时会自动继承宿主真实的 App Group，同时支持 worse_query 与 hotd0g。
+     若独立安装且证书支持 App Group，可使用 CarrierSwitch-AppGroup.ipa。 -->
+<dict/>
+</plist>
