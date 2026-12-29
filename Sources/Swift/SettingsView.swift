@@ -539,7 +539,6 @@ struct CompatibilityGuideView: View {
         }
         .navigationTitle("兼容性与指南")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar(.hidden, for: .tabBar)
     }
 
     private func tipRow(_ title: String, _ detail: String) -> some View {

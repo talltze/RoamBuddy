@@ -117,7 +117,6 @@ struct CreditsView: View {
         }
         .navigationTitle("开源致谢")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar(.hidden, for: .tabBar)
         .task {
             let loaded = await Task.detached(priority: .userInitiated) { () -> String in
                 guard let path = Bundle.main.path(forResource: "OpenSourceNotice", ofType: "txt"),

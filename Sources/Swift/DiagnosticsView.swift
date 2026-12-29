@@ -24,13 +24,13 @@ struct DiagnosticsView: View {
                         .foregroundStyle(.secondary)
                 }
                 .padding(.horizontal, 16)
-                .padding(.vertical, 12)
+                .padding(.top, 12)
+                .padding(.bottom, 28)
             }
             .scrollEdgeEffectStyle(.soft, for: .vertical)
         }
         .navigationTitle("信息与诊断")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar(.hidden, for: .tabBar)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button(copied ? "已复制" : "复制") {

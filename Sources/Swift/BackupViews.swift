@@ -58,32 +58,43 @@ struct BackupManagementView: View {
         }
         .navigationTitle(isRootTab ? "备份恢复" : "备份与恢复")
         .navigationBarTitleDisplayMode(isRootTab ? .large : .inline)
-        .toolbar(isRootTab ? .automatic : .hidden, for: .tabBar)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                HStack(spacing: 8) {
-                    let locked = model.isDirectoryLocked
-                    let modeText = model.status?.directoryModeString ?? "—"
-                    Text(locked ? "已锁 \(modeText)" : modeText)
-                        .font(.caption2.weight(.semibold).monospaced())
-                        .foregroundStyle(locked ? Color.orange : Color.secondary)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .background((locked ? Color.orange : Color.secondary).opacity(0.12), in: Capsule())
-
-                    Button {
-                        CSHaptic.soft()
-                        model.refresh()
-                    } label: {
-                        if model.isRefreshing {
-                            ProgressView().controlSize(.small)
-                        } else {
-                            Image(systemName: "arrow.clockwise")
-                        }
+                let locked = model.isDirectoryLocked
+                let modeText = model.status?.directoryModeString ?? "—"
+                Button {
+                    CSHaptic.light()
+                    model.setBundleLinksLocked(!locked)
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: locked ? "lock.fill" : "lock.open.fill")
+                            .font(.caption2.weight(.semibold))
+                        Text(locked ? "已锁 \(modeText)" : modeText)
+                            .font(.caption.weight(.semibold).monospacedDigit())
+                            .fixedSize()
                     }
-                    .disabled(model.isRefreshing || model.isWorking)
-                    .accessibilityLabel("刷新备份列表")
+                    .foregroundStyle(locked ? Color.orange : Color.green)
+                    .padding(.horizontal, 4)
                 }
+                .disabled(model.status?.accessReady != true || model.isWorking || model.isRefreshing)
+                .accessibilityLabel("切换 BundleLinks 权限锁")
+            }
+
+            ToolbarSpacer(.fixed, placement: .topBarTrailing)
+
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    CSHaptic.soft()
+                    model.refresh()
+                } label: {
+                    if model.isRefreshing {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Image(systemName: "arrow.clockwise")
+                    }
+                }
+                .disabled(model.isRefreshing || model.isWorking)
+                .accessibilityLabel("刷新备份列表")
             }
         }
         .onAppear {
@@ -305,7 +316,7 @@ struct BackupManagementView: View {
             && model.statusBySlot[stockTargetSlot.rawValue]?.linkKind == .symbolicLink
 
         return CSSectionCard(
-            footer: "若历史备份已删除，可点此展开将对应卡槽切回原厂配置；如需解除目录锁，可在首页右上角切换 0555 锁状态。"
+            footer: "若历史备份已删除，可点此展开将对应卡槽切回原厂配置；如需解除目录锁，可直接点右上角切换 0555 锁状态。"
         ) {
             DisclosureGroup(isExpanded: $showStockRestore) {
                 VStack(spacing: 11) {
