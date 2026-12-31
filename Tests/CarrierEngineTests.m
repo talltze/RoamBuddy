@@ -601,8 +601,8 @@ static void CSTestRealPLMNAndSystemInfo(void)
     CHECK([CSDisplayNameForTarget(@"/System/Library/Carrier Bundles/iPhone/45412") isEqualToString:@"CMHK"], "display name: 45412 maps to CMHK");
     CHECK([CSDisplayNameForTarget(@"/System/Library/Carrier Bundles/iPhone/45501") isEqualToString:@"CTM"], "display name: 45501 maps to CTM");
     CHECK([CSNonPublicBundlePath.lastPathComponent isEqualToString:@"315010"], "nonPublic default target path uses 315010");
-    CHECK([CSDisplayNameForTarget(CSNonPublicBundlePath) isEqualToString:@"NonPublicNetwork"], "display name: 315010");
-    CHECK([CSDisplayNameForTarget(CSNonPublicNamedBundlePath) isEqualToString:@"NonPublicNetwork"], "display name: NonPublicNetwork.bundle");
+    CHECK([CSDisplayNameForTarget(CSNonPublicBundlePath) isEqualToString:@"非公网络"], "display name: 315010");
+    CHECK([CSDisplayNameForTarget(CSNonPublicNamedBundlePath) isEqualToString:@"非公网络"], "display name: NonPublicNetwork.bundle");
     CHECK([CSDisplayNameForTarget(@"/System/Library/Carrier Bundles/iPhone/23433") isEqualToString:@"23433"], "display name: unknown PLMN returned verbatim");
 
     CHECK(CSReadSystemBootTime() > 1000000000.0, "system: kern.boottime readable");

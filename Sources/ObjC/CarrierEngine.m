@@ -981,7 +981,7 @@ NSString *CSDisplayNameForTarget(NSString *target)
     if ([name isEqualToString:@"46003"] || [name isEqualToString:@"46005"] ||
         [name isEqualToString:@"46011"] || [name isEqualToString:@"ChinaTelecom_cn.bundle"]) return @"中国电信";
     if ([name isEqualToString:@"46015"] || [name isEqualToString:@"CBN_cn.bundle"]) return @"中国广电";
-    if ([name isEqualToString:@"315010"] || [name isEqualToString:@"NonPublicNetwork.bundle"]) return @"NonPublicNetwork";
+    if ([name isEqualToString:@"315010"] || [name isEqualToString:@"NonPublicNetwork.bundle"]) return @"非公网络";
     return name.length ? name : trimmed;
 }
 

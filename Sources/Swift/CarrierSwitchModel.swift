@@ -57,7 +57,7 @@ enum CarrierTarget: String, CaseIterable, Identifiable {
         case .unicom: return "中国联通"
         case .telecom: return "中国电信"
         case .cbn: return "中国广电"
-        case .nonPublic: return "NonPublicNetwork"
+        case .nonPublic: return "非公网络"
         }
     }
 
@@ -69,7 +69,7 @@ enum CarrierTarget: String, CaseIterable, Identifiable {
         case .unicom: return "中国联通"
         case .telecom: return "中国电信"
         case .cbn: return "中国广电"
-        case .nonPublic: return "NonPublicNetwork"
+        case .nonPublic: return "非公网络"
         }
     }
 
@@ -118,6 +118,8 @@ enum CarrierTarget: String, CaseIterable, Identifiable {
         switch self {
         case .cmcc, .cmhk: return "CarrierLogoCMCC"
         case .unicom: return "CarrierLogoUnicom"
+        case .telecom: return "CarrierLogoTelecom"
+        case .cbn: return "CarrierLogoCBN"
         case .ctm: return "CarrierLogoCTM"
         default: return nil
         }
@@ -207,7 +209,7 @@ struct CarrierDescriptor {
                 code: rawComponent,
                 previewLabel: isNumericPLMN ? "中国电信 \(rawComponent)" : "中国电信",
                 iconName: CarrierTarget.telecom.iconName,
-                logoResourceName: nil
+                logoResourceName: "CarrierLogoTelecom"
             )
         case "46015", "CBN_cn.bundle":
             return CarrierDescriptor(
@@ -216,7 +218,7 @@ struct CarrierDescriptor {
                 code: rawComponent,
                 previewLabel: isNumericPLMN ? "中国广电 \(rawComponent)" : "中国广电",
                 iconName: CarrierTarget.cbn.iconName,
-                logoResourceName: nil
+                logoResourceName: "CarrierLogoCBN"
             )
         case "45412", "45413", "CMCC_hk.bundle":
             return CarrierDescriptor(
@@ -239,18 +241,18 @@ struct CarrierDescriptor {
         case "315010":
             return CarrierDescriptor(
                 shortName: "315010",
-                fullName: "NonPublicNetwork",
+                fullName: "非公网络",
                 code: "315010",
-                previewLabel: "NonPublicNetwork 315010",
+                previewLabel: "非公网络 315010",
                 iconName: CarrierTarget.nonPublic.iconName,
                 logoResourceName: nil
             )
         case "NonPublicNetwork.bundle":
             return CarrierDescriptor(
-                shortName: "NonPublicNetwork",
-                fullName: "NonPublicNetwork",
+                shortName: "非公网络",
+                fullName: "非公网络",
                 code: "NonPublicNetwork",
-                previewLabel: "NonPublicNetwork",
+                previewLabel: "非公网络",
                 iconName: CarrierTarget.nonPublic.iconName,
                 logoResourceName: nil
             )

@@ -378,48 +378,40 @@ struct SwitchCarrierView: View {
                         model.selectTarget(target)
                     }
                 } label: {
-                    VStack(spacing: 8) {
-                        HStack(spacing: 8) {
-                            CSCarrierLogoBadge(
-                                resourceName: target.logoResourceName,
-                                fallbackSystemName: target.iconName,
-                                fallbackColors: [target.accent, target.accent.opacity(0.72)],
-                                size: 34
-                            )
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(target.title)
-                                    .font(.subheadline.weight(.bold))
-                                    .foregroundStyle(.primary)
-                                    .lineLimit(1)
-                                    .minimumScaleFactor(0.85)
-                                Text(target.code)
-                                    .font(.caption2.monospaced())
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
-                            }
-                            Spacer(minLength: 0)
-                            if isActive {
-                                Text("当前")
-                                    .font(.system(size: 10, weight: .bold))
-                                    .foregroundStyle(.green)
-                                    .padding(.horizontal, 6)
-                                    .padding(.vertical, 2)
-                                    .background(Color.green.opacity(0.15), in: Capsule())
-                            } else {
-                                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                                    .font(.subheadline)
-                                    .foregroundStyle(selected ? target.accent : Color.secondary.opacity(0.35))
-                            }
+                    HStack(spacing: 10) {
+                        CSCarrierLogoBadge(
+                            resourceName: target.logoResourceName,
+                            fallbackSystemName: target.iconName,
+                            fallbackColors: [target.accent, target.accent.opacity(0.72)],
+                            size: 36
+                        )
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(target.title)
+                                .font(.subheadline.weight(.bold))
+                                .foregroundStyle(.primary)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.85)
+                            Text(target.code)
+                                .font(.caption2.monospaced())
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
                         }
-
-                        Text(target.subtitle)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                            .frame(maxWidth: .infinity, alignment: .center)
+                        Spacer(minLength: 0)
+                        if isActive {
+                            Text("当前")
+                                .font(.system(size: 10, weight: .bold))
+                                .foregroundStyle(.green)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(Color.green.opacity(0.15), in: Capsule())
+                        } else {
+                            Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                                .font(.subheadline)
+                                .foregroundStyle(selected ? target.accent : Color.secondary.opacity(0.35))
+                        }
                     }
-                    .padding(.horizontal, 13)
-                    .padding(.vertical, 12)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 15)
                     .frame(maxWidth: .infinity)
                     .csGlassSurface(
                         cornerRadius: 20,
@@ -450,10 +442,10 @@ struct SwitchCarrierView: View {
             }
         } label: {
             HStack(spacing: 12) {
-                CSIconBadge(systemName: target.iconName, colors: [target.accent, target.accent.opacity(0.72)], size: 40)
+                CSIconBadge(systemName: target.iconName, colors: [target.accent, target.accent.opacity(0.72)], size: 42)
 
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack(alignment: .center, spacing: 6) {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(alignment: .center, spacing: 7) {
                         Text(target.title)
                             .font(.headline)
                             .foregroundStyle(.primary)
@@ -488,7 +480,8 @@ struct SwitchCarrierView: View {
                         .foregroundStyle(selected ? target.accent : Color.secondary.opacity(0.35))
                 }
             }
-            .padding(14)
+            .padding(.horizontal, 15)
+            .padding(.vertical, 14)
             .frame(maxWidth: .infinity, alignment: .leading)
             .csGlassSurface(
                 cornerRadius: 20,
