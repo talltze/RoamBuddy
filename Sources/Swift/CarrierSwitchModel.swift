@@ -23,14 +23,14 @@ enum CarrierTarget: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
-    /// 首页 C 系列基带首选双卡
+    /// 首页 C 系列基带首选四大国内运营商（2×2 网格）
     static var roamingProviderGridTargets: [CarrierTarget] {
-        [.cmcc, .unicom]
+        [.cmcc, .unicom, .telecom, .cbn]
     }
 
-    /// 首页可选的漫游提供商全集（2×2 网格）
+    /// 首页可选的漫游提供商全集（3×2 网格）
     static var roamingProviders: [CarrierTarget] {
-        [.nonPublic, .custom, .cmcc, .unicom]
+        [.cmcc, .unicom, .telecom, .cbn, .nonPublic, .custom]
     }
 
     var candidatePaths: [String] {
@@ -81,7 +81,7 @@ enum CarrierTarget: String, CaseIterable, Identifiable {
         case .telecom: return "46003"
         case .cbn: return "46015"
         case .nonPublic: return "315010"
-        case .custom: return "手动 / 目录"
+        case .custom: return "手动输入"
         }
     }
 
@@ -99,7 +99,7 @@ enum CarrierTarget: String, CaseIterable, Identifiable {
         case .telecom: return "内地电信标准配置"
         case .cbn: return "内地广电标准配置"
         case .nonPublic: return "通用 SA 漫游配置 · CMHK / CTM 通用"
-        case .custom: return "手动输入或系统目录选择"
+        case .custom: return "手动输入目标代码或 Bundle 名称"
         }
     }
 
@@ -140,7 +140,7 @@ enum CarrierTarget: String, CaseIterable, Identifiable {
     }
 }
 
-/// 用户通过「自定义方案」（手动输入或系统目录列表）选定的目标运营商配置
+/// 用户通过「自定义方案」（手动输入）选定的目标运营商配置
 struct CustomCarrierTarget: Codable, Equatable {
     let name: String
     let path: String
@@ -264,6 +264,33 @@ struct CarrierDescriptor {
                 iconName: CarrierTarget.cbn.iconName,
                 logoResourceName: "CarrierLogoCBN"
             )
+        case "45403", "45404", "45405", "Hutchison_hk.bundle":
+            return CarrierDescriptor(
+                shortName: isNumericPLMN ? rawComponent : "3 HK",
+                fullName: "3 HK",
+                code: rawComponent,
+                previewLabel: isNumericPLMN ? "3 HK \(rawComponent)" : "3 HK",
+                iconName: "antenna.radiowaves.left.and.right",
+                logoResourceName: nil
+            )
+        case "45400", "45402", "45410", "45418", "CSL_hk.bundle":
+            return CarrierDescriptor(
+                shortName: isNumericPLMN ? rawComponent : "CSL",
+                fullName: "CSL",
+                code: rawComponent,
+                previewLabel: isNumericPLMN ? "CSL \(rawComponent)" : "CSL",
+                iconName: "antenna.radiowaves.left.and.right",
+                logoResourceName: nil
+            )
+        case "45406", "45415", "45417", "SmarTone_hk.bundle":
+            return CarrierDescriptor(
+                shortName: isNumericPLMN ? rawComponent : "SmarTone",
+                fullName: "SmarTone",
+                code: rawComponent,
+                previewLabel: isNumericPLMN ? "SmarTone \(rawComponent)" : "SmarTone",
+                iconName: "antenna.radiowaves.left.and.right",
+                logoResourceName: nil
+            )
         case "45412", "45413", "CMCC_hk.bundle":
             return CarrierDescriptor(
                 shortName: isNumericPLMN ? rawComponent : "CMHK",
@@ -281,6 +308,15 @@ struct CarrierDescriptor {
                 previewLabel: isNumericPLMN ? "CTM \(rawComponent)" : "CTM",
                 iconName: CarrierTarget.ctm.iconName,
                 logoResourceName: "CarrierLogoCTM"
+            )
+        case "45502", "45507", "ChinaTelecom_mo.bundle", "CTMacau_mo.bundle":
+            return CarrierDescriptor(
+                shortName: isNumericPLMN ? rawComponent : "CTMO",
+                fullName: "CTMO",
+                code: rawComponent,
+                previewLabel: isNumericPLMN ? "CTMO \(rawComponent)" : "CTMO",
+                iconName: "antenna.radiowaves.left.and.right",
+                logoResourceName: nil
             )
         case "315010":
             return CarrierDescriptor(

@@ -73,9 +73,9 @@ struct SwitchCarrierView: View {
             }
         } message: {
             let lockDesc = model.lockAfterSwitch
-                ? "切换完成后会自动锁定 BundleLinks（0555）防重启还原。"
-                : "切换后保持当前目录权限不锁。"
-            let autoUnlockNote = model.isDirectoryLocked ? "检测到目录已锁定，执行时将自动临时解锁。\n\n" : ""
+                ? "切换完成后会自动锁定目录防止重启还原。"
+                : "切换后保持允许修改状态，不开启防还原锁。"
+            let autoUnlockNote = model.isDirectoryLocked ? "检测到当前处于防还原锁定状态，执行时将自动临时解锁。\n\n" : ""
             Text("\(autoUnlockNote)\(model.selectedSlot.title)（\(model.selectedSlot.linkName)）将由 \(model.currentDescriptor.summaryLabel) 切换为 \(model.selectedTargetTitle)（\(model.selectedTargetCode)）。\n\n原链接会自动备份；\(lockDesc)\n\n重启 iPhone 后生效。")
         }
         .sheet(item: $apnSheetPreset) { preset in
@@ -99,12 +99,11 @@ struct SwitchCarrierView: View {
         }
     }
 
-    // MARK: - 1. 顶部实时胶囊栏（通道状态 + 一键 0555 目录锁）
+    // MARK: - 1. 顶部实时胶囊栏（通道状态 + 一键防还原锁）
 
     private var statusCapsuleStrip: some View {
         let ready = model.status?.accessReady == true
         let locked = model.isDirectoryLocked
-        let modeText = model.status?.directoryModeString ?? "—"
 
         return HStack(spacing: 8) {
             NavigationLink {
@@ -135,8 +134,8 @@ struct SwitchCarrierView: View {
                 HStack(spacing: 5) {
                     Image(systemName: locked ? "lock.fill" : "lock.open.fill")
                         .font(.caption.weight(.semibold))
-                    Text(locked ? "已锁 \(modeText)" : "已解锁 \(modeText)")
-                        .font(.caption.weight(.semibold).monospacedDigit())
+                    Text(locked ? "已防还原" : "允许修改")
+                        .font(.caption.weight(.semibold))
                 }
                 .foregroundStyle(locked ? Color.orange : Color.green)
                 .padding(.horizontal, 12)
@@ -148,7 +147,7 @@ struct SwitchCarrierView: View {
             }
             .buttonStyle(.plain)
             .disabled(!ready || model.isWorking || model.isRefreshing)
-            .accessibilityLabel("切换 BundleLinks 权限锁")
+            .accessibilityLabel(locked ? "已开启防还原保护，点击切换为允许修改" : "当前允许修改，点击开启防还原保护")
         }
     }
 
@@ -326,7 +325,7 @@ struct SwitchCarrierView: View {
         .disabled(model.isWorking)
     }
 
-    // MARK: - 4. 选择漫游提供商（2×2 完全对称网格）
+    // MARK: - 4. 选择漫游提供商（C 系列四大运营商 2×2 在上，高通 + 自定义 1×2 在下）
 
     private var roamingProviderSection: some View {
         VStack(alignment: .leading, spacing: 9) {
@@ -340,6 +339,20 @@ struct SwitchCarrierView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.horizontal, 4)
+
+            HStack(spacing: 6) {
+                Image(systemName: "cpu")
+                    .font(.caption2.weight(.bold))
+                    .foregroundStyle(.blue)
+                Text("C 系列基带首选")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(.primary.opacity(0.78))
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 4)
+            .padding(.top, 2)
+
+            compactProviderGrid(CarrierTarget.roamingProviderGridTargets)
 
             HStack(spacing: 10) {
                 HStack(spacing: 6) {
@@ -366,31 +379,17 @@ struct SwitchCarrierView: View {
                 .padding(.horizontal, 4)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(.top, 2)
+            .padding(.top, 3)
 
             HStack(spacing: 10) {
                 nonPublicCard
                 customTargetCard
             }
-
-            HStack(spacing: 6) {
-                Image(systemName: "cpu")
-                    .font(.caption2.weight(.bold))
-                    .foregroundStyle(.blue)
-                Text("C 系列基带首选")
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(.primary.opacity(0.78))
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, 4)
-            .padding(.top, 3)
-
-            compactProviderGrid(CarrierTarget.roamingProviderGridTargets)
         }
     }
 
     private func compactProviderGrid(_ targets: [CarrierTarget]) -> some View {
-        LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 9) {
             ForEach(targets) { target in
                 let selected = model.selectedTarget == target
                 let isActive = model.isTargetActive(target, on: model.selectedSlot)
@@ -430,16 +429,16 @@ struct SwitchCarrierView: View {
                         }
                     }
                     .padding(.horizontal, 12)
-                    .padding(.vertical, 14)
+                    .padding(.vertical, 11)
                     .frame(maxWidth: .infinity)
                     .csGlassSurface(
-                        cornerRadius: 20,
+                        cornerRadius: 19,
                         interactive: true,
                         tint: selected ? target.accent.opacity(0.16) : nil
                     )
                     .overlay {
                         if selected {
-                            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                            RoundedRectangle(cornerRadius: 19, style: .continuous)
                                 .strokeBorder(target.accent.opacity(0.45), lineWidth: 1.1)
                         }
                     }
@@ -486,16 +485,16 @@ struct SwitchCarrierView: View {
                 }
             }
             .padding(.horizontal, 12)
-            .padding(.vertical, 14)
+            .padding(.vertical, 11)
             .frame(maxWidth: .infinity, alignment: .leading)
             .csGlassSurface(
-                cornerRadius: 20,
+                cornerRadius: 19,
                 interactive: true,
                 tint: selected ? target.accent.opacity(0.16) : nil
             )
             .overlay {
                 if selected {
-                    RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    RoundedRectangle(cornerRadius: 19, style: .continuous)
                         .strokeBorder(target.accent.opacity(0.45), lineWidth: 1.1)
                 }
             }
@@ -509,7 +508,7 @@ struct SwitchCarrierView: View {
         let selected = model.selectedTarget == .custom && model.customTarget != nil
         let isActive = model.isTargetActive(.custom, on: model.selectedSlot)
         let titleText = model.customTarget?.displayTitle ?? "自定义配置"
-        let subText = model.customTarget?.name ?? "手动 / 目录"
+        let subText = model.customTarget?.name ?? "手动输入"
 
         return Button {
             CSHaptic.light()
@@ -546,16 +545,16 @@ struct SwitchCarrierView: View {
                 }
             }
             .padding(.horizontal, 12)
-            .padding(.vertical, 14)
+            .padding(.vertical, 11)
             .frame(maxWidth: .infinity, alignment: .leading)
             .csGlassSurface(
-                cornerRadius: 20,
+                cornerRadius: 19,
                 interactive: true,
                 tint: selected ? accent.opacity(0.16) : nil
             )
             .overlay {
                 if selected {
-                    RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    RoundedRectangle(cornerRadius: 19, style: .continuous)
                         .strokeBorder(accent.opacity(0.45), lineWidth: 1.1)
                 }
             }
@@ -605,7 +604,7 @@ struct SwitchCarrierView: View {
                         get: { model.lockAfterSwitch },
                         set: { model.setLockAfterSwitch($0) }
                     )) {
-                        Text("切后锁 0555")
+                        Text("切后防还原")
                             .font(.caption.weight(.medium))
                             .foregroundStyle(.secondary)
                     }

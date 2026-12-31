@@ -676,7 +676,7 @@ static void CSTestResetAllCarrierDirectories(void)
     CSRemoveWorkspace(w);
 }
 
-static void CSTestListAndInspectSystemCarrierBundles(void)
+static void CSTestInspectManualCustomCarrierBundle(void)
 {
     CSTestWorkspace w = CSCreateWorkspace(@"custom-bundles");
     NSString *sysDir = [w.root stringByAppendingPathComponent:@"SystemBundles"];
@@ -689,45 +689,62 @@ static void CSTestListAndInspectSystemCarrierBundles(void)
     CSMakeDirectory(ctcnDir);
     CSMakeDirectory(attDir);
 
-    // Numeric PLMN symlinks pointing to real bundle directories
+    // Numeric symlinks pointing to real bundle directories
     CHECK(CSMakeSymlink(@"CMCC_hk.bundle", [sysDir stringByAppendingPathComponent:@"45412"]), "custom: symlink 45412");
     CHECK(CSMakeSymlink(@"ChinaTelecom_cn.bundle", [sysDir stringByAppendingPathComponent:@"46003"]), "custom: symlink 46003");
-    // Noise entries that MUST be ignored: broken symlink, regular file, hidden file
+    // Noise entries that MUST report Missing: broken symlink, regular file, hidden file
     CHECK(CSMakeSymlink(@"Missing_xx.bundle", [sysDir stringByAppendingPathComponent:@"99999"]), "custom: broken symlink 99999");
     CHECK([@"noise" writeToFile:[sysDir stringByAppendingPathComponent:@"README.txt"] atomically:YES encoding:NSUTF8StringEncoding error:nil], "custom: regular file noise");
     CHECK([@"hidden" writeToFile:[sysDir stringByAppendingPathComponent:@".DS_Store"] atomically:YES encoding:NSUTF8StringEncoding error:nil], "custom: hidden file noise");
 
-    NSArray<CSCarrierBundleEntry *> *list = CSListCarrierBundles(sysDir);
-    CHECK(list.count == 5, "custom: lists 2 valid numeric symlinks + 3 bundle dirs, skips broken/file/hidden");
-    if (list.count == 5) {
-        // Numeric PLMNs sorted first
-        CHECK([list[0].name isEqualToString:@"45412"] && list[0].isNumericPLMN && list[0].isSymlink, "custom: first is 45412 numeric symlink");
-        CHECK([list[0].resolvedTarget isEqualToString:@"CMCC_hk.bundle"], "custom: 45412 resolves to CMCC_hk.bundle");
-        CHECK([list[1].name isEqualToString:@"46003"] && list[1].isNumericPLMN && list[1].isSymlink, "custom: second is 46003 numeric symlink");
-        CHECK([list[1].resolvedTarget isEqualToString:@"ChinaTelecom_cn.bundle"], "custom: 46003 resolves to ChinaTelecom_cn.bundle");
-        CHECK(!list[2].isNumericPLMN && !list[2].isSymlink && [list[2].name isEqualToString:@"ATT_US.bundle"], "custom: bundle dirs sorted after numeric PLMNs");
-    }
-
-    // Inspect valid and invalid manual names
-    CSCarrierBundleEntry *okPlmn = CSInspectCarrierBundleEntry(sysDir, @" 46003 ");
-    CHECK(okPlmn != nil && [okPlmn.name isEqualToString:@"46003"], "custom inspect: trims whitespace and finds 46003");
-    CHECK([okPlmn.resolvedTarget isEqualToString:@"ChinaTelecom_cn.bundle"], "custom inspect: exposes symlink target");
+    // Existing numeric symlink & .bundle dir
+    CSCarrierBundleEntry *okCode = CSInspectCarrierBundleEntry(sysDir, @" 46003 ");
+    CHECK(okCode != nil && okCode.probeStatus == CSBundleProbeStatusExists, "custom inspect: trims whitespace and confirms 46003 exists");
+    CHECK([okCode.name isEqualToString:@"46003"] && okCode.isSymlink && okCode.isNumericPLMN, "custom inspect: 46003 metadata");
+    CHECK([okCode.resolvedTarget isEqualToString:@"ChinaTelecom_cn.bundle"], "custom inspect: exposes symlink target");
 
     CSCarrierBundleEntry *okBundle = CSInspectCarrierBundleEntry(sysDir, @"ATT_US.bundle");
-    CHECK(okBundle != nil && !okBundle.isSymlink && !okBundle.isNumericPLMN, "custom inspect: finds .bundle dir");
+    CHECK(okBundle != nil && okBundle.probeStatus == CSBundleProbeStatusExists && !okBundle.isSymlink && !okBundle.isNumericPLMN, "custom inspect: finds .bundle dir");
 
-    CHECK(CSInspectCarrierBundleEntry(sysDir, @"99999") == nil, "custom inspect: rejects broken symlink");
-    CHECK(CSInspectCarrierBundleEntry(sysDir, @"README.txt") == nil, "custom inspect: rejects regular file");
+    // Confirmed missing / non-directory / broken symlink
+    CSCarrierBundleEntry *missingCode = CSInspectCarrierBundleEntry(sysDir, @"45599");
+    CHECK(missingCode != nil && missingCode.probeStatus == CSBundleProbeStatusMissing, "custom inspect: reports Missing for absent entry");
+    CSCarrierBundleEntry *brokenLink = CSInspectCarrierBundleEntry(sysDir, @"99999");
+    CHECK(brokenLink != nil && brokenLink.probeStatus == CSBundleProbeStatusMissing, "custom inspect: reports Missing for broken symlink");
+    CSCarrierBundleEntry *regularFile = CSInspectCarrierBundleEntry(sysDir, @"README.txt");
+    CHECK(regularFile != nil && regularFile.probeStatus == CSBundleProbeStatusMissing, "custom inspect: reports Missing for regular file");
+
+    // Invalid input syntax must return nil
     CHECK(CSInspectCarrierBundleEntry(sysDir, @"../SystemBundles") == nil, "custom inspect: rejects path traversal");
     CHECK(CSInspectCarrierBundleEntry(sysDir, @"460/03") == nil, "custom inspect: rejects slash in name");
     CHECK(CSInspectCarrierBundleEntry(sysDir, @".DS_Store") == nil, "custom inspect: rejects dotfile");
     CHECK(CSInspectCarrierBundleEntry(sysDir, @"   ") == nil, "custom inspect: rejects blank input");
 
+    // Sandbox-denied parent directory (chmod 0000) must report Unverifiable so manual switch stays allowed
+    NSString *sealedDir = [w.root stringByAppendingPathComponent:@"SealedSystemBundles"];
+    CSMakeDirectory(sealedDir);
+    CHECK(chmod(sealedDir.fileSystemRepresentation, 0000) == 0, "custom inspect: seal parent dir 0000");
+    CSCarrierBundleEntry *unverifiable = CSInspectCarrierBundleEntry(sealedDir, @"45412");
+    if (geteuid() != 0) {
+        CHECK(unverifiable != nil && unverifiable.probeStatus == CSBundleProbeStatusUnverifiable, "custom inspect: EACCES returns Unverifiable instead of blocking manual input");
+    } else {
+        CHECK(unverifiable != nil, "custom inspect: root stat still returns valid entry");
+    }
+    chmod(sealedDir.fileSystemRepresentation, 0755);
+
+    // HK/MO carrier display names
+    CHECK([CSDisplayNameForTarget(@"/System/Library/Carrier Bundles/iPhone/45403") isEqualToString:@"3 HK"], "display name: 45403 -> 3 HK");
+    CHECK([CSDisplayNameForTarget(@"/System/Library/Carrier Bundles/iPhone/45400") isEqualToString:@"CSL"], "display name: 45400 -> CSL");
+    CHECK([CSDisplayNameForTarget(@"/System/Library/Carrier Bundles/iPhone/45406") isEqualToString:@"SmarTone"], "display name: 45406 -> SmarTone");
+    CHECK([CSDisplayNameForTarget(@"/System/Library/Carrier Bundles/iPhone/45412") isEqualToString:@"CMHK"], "display name: 45412 -> CMHK");
+    CHECK([CSDisplayNameForTarget(@"/System/Library/Carrier Bundles/iPhone/45501") isEqualToString:@"CTM"], "display name: 45501 -> CTM");
+    CHECK([CSDisplayNameForTarget(@"/System/Library/Carrier Bundles/iPhone/45507") isEqualToString:@"CTMO"], "display name: 45507 -> CTMO");
+
     // End-to-end switch using the inspected custom entry's fullPath
     NSString *link1 = [w.links stringByAppendingPathComponent:CSCarrier1LinkName];
     CHECK(CSMakeSymlink(w.original, link1), "custom switch: initial link1");
-    CSOperationResult *sw = CSSwitchLinkToCandidates(w.links, CSCarrier1LinkName, @[okPlmn.fullPath], @"Carrier1Bundle.bundle.carrierswitch-custom.bak", YES);
-    CHECK(sw.ok && CSPathIsSymlinkTo(link1, okPlmn.fullPath), "custom switch: switched slot1 to custom PLMN entry");
+    CSOperationResult *sw = CSSwitchLinkToCandidates(w.links, CSCarrier1LinkName, @[okCode.fullPath], @"Carrier1Bundle.bundle.carrierswitch-custom.bak", YES);
+    CHECK(sw.ok && CSPathIsSymlinkTo(link1, okCode.fullPath), "custom switch: switched slot1 to custom entry");
 
     CSRemoveWorkspace(w);
 }
@@ -751,7 +768,7 @@ int main(void)
         CSTestDeleteBackups();
         CSTestRealPLMNAndSystemInfo();
         CSTestResetAllCarrierDirectories();
-        CSTestListAndInspectSystemCarrierBundles();
+        CSTestInspectManualCustomCarrierBundle();
     }
     if (failures) {
         fprintf(stderr, "\n%d of %d checks failed\n", failures, checks);

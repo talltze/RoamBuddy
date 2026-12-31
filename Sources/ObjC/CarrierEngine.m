@@ -995,75 +995,60 @@ CSCarrierBundleEntry *_Nullable CSInspectCarrierBundleEntry(NSString *directoryP
     if (!CSValidBundleEntryName(trimmed)) return nil;
 
     NSString *fullPath = [directoryPath stringByAppendingPathComponent:trimmed];
-    struct stat lst;
-    if (!CSLstat(fullPath, &lst)) return nil;
-
-    BOOL isSymlink = S_ISLNK(lst.st_mode);
-    NSString *resolvedTarget = nil;
-
-    if (isSymlink) {
-        struct stat tst;
-        if (stat(fullPath.fileSystemRepresentation, &tst) != 0) {
-            if (CSIsDenied(errno)) {
-                wq_grant(directoryPath);
-                if (stat(fullPath.fileSystemRepresentation, &tst) != 0) return nil;
-            } else {
-                return nil;
-            }
-        }
-        if (!S_ISDIR(tst.st_mode)) return nil;
-
-        NSString *rawLink = CSReadLink(fullPath);
-        if (rawLink.length) {
-            NSString *cleanLink = rawLink;
-            while (cleanLink.length > 1 && [cleanLink hasSuffix:@"/"]) {
-                cleanLink = [cleanLink substringToIndex:cleanLink.length - 1];
-            }
-            NSString *base = cleanLink.lastPathComponent;
-            if (base.length) resolvedTarget = base;
-        }
-    } else if (!S_ISDIR(lst.st_mode)) {
-        return nil;
-    }
-
     CSCarrierBundleEntry *entry = [[CSCarrierBundleEntry alloc] init];
     entry.name = trimmed;
     entry.fullPath = fullPath;
-    entry.isSymlink = isSymlink;
-    entry.resolvedTarget = resolvedTarget;
     entry.isNumericPLMN = CSIsNumericPLMNName(trimmed);
-    return entry;
-}
 
-NSArray<CSCarrierBundleEntry *> *CSListCarrierBundles(NSString *directoryPath)
-{
-    if (!CSValidPath(directoryPath)) return @[];
-
-    DIR *dir = opendir(directoryPath.fileSystemRepresentation);
-    if (!dir && CSIsDenied(errno)) {
-        wq_grant(directoryPath);
-        dir = opendir(directoryPath.fileSystemRepresentation);
-    }
-    if (!dir) return @[];
-
-    NSMutableArray<CSCarrierBundleEntry *> *entries = [NSMutableArray array];
-    struct dirent *ent = NULL;
-    while ((ent = readdir(dir)) != NULL) {
-        if (ent->d_name[0] == '.') continue;
-        NSString *entryName = [NSString stringWithUTF8String:ent->d_name];
-        if (!entryName.length) continue;
-        CSCarrierBundleEntry *entry = CSInspectCarrierBundleEntry(directoryPath, entryName);
-        if (entry) [entries addObject:entry];
-    }
-    closedir(dir);
-
-    [entries sortUsingComparator:^NSComparisonResult(CSCarrierBundleEntry *a, CSCarrierBundleEntry *b) {
-        if (a.isNumericPLMN != b.isNumericPLMN) {
-            return a.isNumericPLMN ? NSOrderedAscending : NSOrderedDescending;
+    struct stat lst;
+    if (lstat(fullPath.fileSystemRepresentation, &lst) != 0) {
+        int err = errno;
+        if (err == ENOENT || err == ENOTDIR) {
+            entry.probeStatus = CSBundleProbeStatusMissing;
+        } else if (CSIsDenied(err)) {
+            struct stat parentStat;
+            if (lstat(directoryPath.fileSystemRepresentation, &parentStat) != 0 && errno == ENOENT) {
+                entry.probeStatus = CSBundleProbeStatusMissing;
+            } else {
+                entry.probeStatus = CSBundleProbeStatusUnverifiable;
+            }
+        } else {
+            entry.probeStatus = CSBundleProbeStatusUnverifiable;
         }
-        return [a.name localizedStandardCompare:b.name];
-    }];
-    return entries.copy;
+        return entry;
+    }
+
+    BOOL isSymlink = S_ISLNK(lst.st_mode);
+    entry.isSymlink = isSymlink;
+
+    if (isSymlink) {
+        char buf[PATH_MAX] = {0};
+        ssize_t len = readlink(fullPath.fileSystemRepresentation, buf, sizeof(buf) - 1);
+        if (len > 0 && (NSUInteger)len < sizeof(buf)) {
+            NSString *rawLink = [[NSString alloc] initWithBytes:buf length:(NSUInteger)len encoding:NSUTF8StringEncoding];
+            if (rawLink.length) {
+                NSString *cleanLink = rawLink;
+                while (cleanLink.length > 1 && [cleanLink hasSuffix:@"/"]) {
+                    cleanLink = [cleanLink substringToIndex:cleanLink.length - 1];
+                }
+                NSString *base = cleanLink.lastPathComponent;
+                if (base.length) entry.resolvedTarget = base;
+            }
+        }
+
+        struct stat tst;
+        if (stat(fullPath.fileSystemRepresentation, &tst) == 0) {
+            entry.probeStatus = S_ISDIR(tst.st_mode) ? CSBundleProbeStatusExists : CSBundleProbeStatusMissing;
+        } else if (CSIsDenied(errno)) {
+            entry.probeStatus = CSBundleProbeStatusUnverifiable;
+        } else {
+            entry.probeStatus = CSBundleProbeStatusMissing;
+        }
+        return entry;
+    }
+
+    entry.probeStatus = S_ISDIR(lst.st_mode) ? CSBundleProbeStatusExists : CSBundleProbeStatusMissing;
+    return entry;
 }
 
 NSString *CSDisplayNameForTarget(NSString *target)
@@ -1074,10 +1059,19 @@ NSString *CSDisplayNameForTarget(NSString *target)
     if ([name isEqualToString:@"46000"] || [name isEqualToString:@"46002"] ||
         [name isEqualToString:@"46004"] || [name isEqualToString:@"46007"] ||
         [name isEqualToString:@"46008"] || [name isEqualToString:@"CMCC_cn.bundle"]) return @"中国移动 CMCC";
+    if ([name isEqualToString:@"45403"] || [name isEqualToString:@"45404"] ||
+        [name isEqualToString:@"45405"] || [name isEqualToString:@"Hutchison_hk.bundle"]) return @"3 HK";
+    if ([name isEqualToString:@"45400"] || [name isEqualToString:@"45402"] ||
+        [name isEqualToString:@"45410"] || [name isEqualToString:@"45418"] ||
+        [name isEqualToString:@"CSL_hk.bundle"]) return @"CSL";
+    if ([name isEqualToString:@"45406"] || [name isEqualToString:@"45415"] ||
+        [name isEqualToString:@"45417"] || [name isEqualToString:@"SmarTone_hk.bundle"]) return @"SmarTone";
     if ([name isEqualToString:@"45412"] || [name isEqualToString:@"45413"] ||
         [name isEqualToString:@"CMCC_hk.bundle"]) return @"CMHK";
     if ([name isEqualToString:@"45501"] || [name isEqualToString:@"45504"] ||
         [name isEqualToString:@"CTM_mo.bundle"]) return @"CTM";
+    if ([name isEqualToString:@"45502"] || [name isEqualToString:@"45507"] ||
+        [name isEqualToString:@"ChinaTelecom_mo.bundle"] || [name isEqualToString:@"CTMacau_mo.bundle"]) return @"CTMO";
     if ([name isEqualToString:@"46001"] || [name isEqualToString:@"46006"] ||
         [name isEqualToString:@"46009"] || [name isEqualToString:@"Unicom_cn.bundle"]) return @"中国联通";
     if ([name isEqualToString:@"46003"] || [name isEqualToString:@"46005"] ||

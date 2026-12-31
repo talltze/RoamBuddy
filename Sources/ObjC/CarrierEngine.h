@@ -88,12 +88,20 @@ typedef NS_ENUM(NSInteger, CSLinkKind) {
 @property (nonatomic, strong, nullable) CSWorkspaceStatus *status;
 @end
 
+typedef NS_ENUM(NSInteger, CSBundleProbeStatus) {
+    CSBundleProbeStatusInvalid = 0,
+    CSBundleProbeStatusExists,
+    CSBundleProbeStatusUnverifiable,
+    CSBundleProbeStatusMissing,
+};
+
 @interface CSCarrierBundleEntry : NSObject
 @property (nonatomic, copy) NSString *name;
 @property (nonatomic, copy) NSString *fullPath;
 @property (nonatomic, assign) BOOL isSymlink;
 @property (nonatomic, copy, nullable) NSString *resolvedTarget;
 @property (nonatomic, assign) BOOL isNumericPLMN;
+@property (nonatomic, assign) CSBundleProbeStatus probeStatus;
 @end
 
 #pragma mark - Core Symlink Engine
@@ -144,12 +152,11 @@ FOUNDATION_EXPORT CSResetResult *CSResetCarrierDirectories(NSArray<NSString *> *
                                                            NSString *statusDirectoryPath,
                                                            NSString *linkName);
 
-/// Lists valid carrier bundle entries (numeric PLMN symlinks and .bundle directories)
-/// inside directoryPath (typically CSSystemCarrierBundlesPath).
-FOUNDATION_EXPORT NSArray<CSCarrierBundleEntry *> *CSListCarrierBundles(NSString *directoryPath);
-
-/// Validates and inspects a single carrier bundle entry by name inside directoryPath,
-/// returning nil when the name is invalid, missing, or does not resolve to a directory.
+/// Validates and probes a single manually entered carrier bundle name inside
+/// directoryPath using non-blocking direct POSIX lstat. Returns nil only when
+/// the input syntax itself is invalid (blank, slash, dot-prefix, or traversal).
+/// When the iOS App Sandbox denies lstat (EACCES/EPERM), returns an entry with
+/// CSBundleProbeStatusUnverifiable so manual switching remains usable.
 FOUNDATION_EXPORT CSCarrierBundleEntry *_Nullable CSInspectCarrierBundleEntry(NSString *directoryPath,
                                                                               NSString *name);
 
