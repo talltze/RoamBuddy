@@ -8,7 +8,7 @@ import SwiftUI
 struct SettingsView: View {
     @EnvironmentObject private var model: CarrierSwitchModel
     @EnvironmentObject private var updater: CSUpdateChecker
-    @AppStorage(CSAuroraTheme.storageKey) private var auroraThemeRaw = CSAuroraTheme.skyBlue.rawValue
+    @AppStorage(CSAuroraTheme.storageKey) private var auroraThemeRaw = CSAuroraTheme.pureMinimal.rawValue
     @AppStorage(CSUpdateChecker.autoCheckKey) private var autoCheckUpdates = true
     @State private var shareDiagnosticsURL: URL?
     @State private var showResetCacheConfirm = false
@@ -56,7 +56,7 @@ struct SettingsView: View {
 
     private var brandSection: some View {
         CSSectionCard(
-            footer: "基于 campsv/CarrierSwitch (v1.5.0) 开源重构（GNU GPL v3.0），感谢原作者 campsv。核心切卡与 APN 生成纯本地运行，仅检查更新时请求 GitHub Releases，不收集隐私、不做遥测。"
+            footer: "核心切卡与 APN 生成纯本地运行，仅检查更新时请求 GitHub Releases，不收集隐私、不做遥测。"
         ) {
             HStack(spacing: 14) {
                 CSAppLogoMark(size: 60)
@@ -85,30 +85,6 @@ struct SettingsView: View {
                         .foregroundStyle(.primary)
                     Spacer(minLength: 8)
                     Text(CSBrand.repoDisplay)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                    Image(systemName: "arrow.up.right")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.tertiary)
-                }
-                .padding(.horizontal, 15)
-                .padding(.vertical, 12)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-
-            CSRowDivider(leading: 55)
-
-            Link(destination: CSBrand.upstreamURL) {
-                HStack(spacing: 12) {
-                    CSIconBadge(systemName: "arrow.triangle.branch", colors: [.blue, .indigo], size: 22)
-                    Text("原项目")
-                        .font(.body)
-                        .foregroundStyle(.primary)
-                    Spacer(minLength: 8)
-                    Text(CSBrand.upstreamDisplay)
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)

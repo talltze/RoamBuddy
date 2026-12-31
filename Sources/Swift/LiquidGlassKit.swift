@@ -94,10 +94,10 @@ enum CSHaptic {
 // MARK: - 静态极光氛围色调主题（纯 GPU 静态渲染，零模糊、零耗电）
 
 enum CSAuroraTheme: String, CaseIterable, Identifiable {
+    case pureMinimal
     case skyBlue
     case auroraMint
     case warmAmber
-    case pureMinimal
 
     static let storageKey = "CSAuroraTheme"
 
@@ -105,10 +105,10 @@ enum CSAuroraTheme: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
+        case .pureMinimal: return "纯净极简"
         case .skyBlue: return "晴空冰蓝"
         case .auroraMint: return "极光薄荷"
         case .warmAmber: return "暖阳琥珀"
-        case .pureMinimal: return "纯净极简"
         }
     }
 
@@ -145,11 +145,11 @@ enum CSAuroraTheme: String, CaseIterable, Identifiable {
 struct CSAuroraCanvas: View {
     var colors: [Color]? = nil
     @Environment(\.colorScheme) private var scheme
-    @AppStorage(CSAuroraTheme.storageKey) private var themeRaw: String = CSAuroraTheme.skyBlue.rawValue
+    @AppStorage(CSAuroraTheme.storageKey) private var themeRaw: String = CSAuroraTheme.pureMinimal.rawValue
 
     private var palette: [Color] {
         if let colors, !colors.isEmpty { return colors }
-        return (CSAuroraTheme(rawValue: themeRaw) ?? .skyBlue).colors
+        return (CSAuroraTheme(rawValue: themeRaw) ?? .pureMinimal).colors
     }
 
     private var primary: Color { palette.first ?? .blue }

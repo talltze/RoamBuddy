@@ -441,47 +441,37 @@ struct SwitchCarrierView: View {
                 model.selectTarget(target)
             }
         } label: {
-            HStack(spacing: 12) {
-                CSIconBadge(systemName: target.iconName, colors: [target.accent, target.accent.opacity(0.72)], size: 42)
+            HStack(spacing: 10) {
+                CSIconBadge(systemName: target.iconName, colors: [target.accent, target.accent.opacity(0.72)], size: 36)
 
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(alignment: .center, spacing: 7) {
-                        Text(target.title)
-                            .font(.headline)
-                            .foregroundStyle(.primary)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.82)
-                        Text(target.code)
-                            .font(.caption2.weight(.semibold).monospaced())
-                            .foregroundStyle(target.accent.opacity(0.9))
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(target.accent.opacity(0.12), in: Capsule())
-                            .fixedSize()
-                    }
-                    Text(target.subtitle)
-                        .font(.caption)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(target.title)
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                    Text(target.code)
+                        .font(.caption2.monospaced())
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
 
-                Spacer(minLength: 4)
+                Spacer(minLength: 0)
 
                 if isActive {
                     Text("当前")
-                        .font(.caption2.weight(.bold))
+                        .font(.system(size: 10, weight: .bold))
                         .foregroundStyle(.green)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
                         .background(Color.green.opacity(0.15), in: Capsule())
                 } else {
                     Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                        .font(.title3)
+                        .font(.subheadline)
                         .foregroundStyle(selected ? target.accent : Color.secondary.opacity(0.35))
                 }
             }
-            .padding(.horizontal, 15)
-            .padding(.vertical, 14)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 15)
             .frame(maxWidth: .infinity, alignment: .leading)
             .csGlassSurface(
                 cornerRadius: 20,
