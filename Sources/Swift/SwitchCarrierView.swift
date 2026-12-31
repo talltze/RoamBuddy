@@ -378,18 +378,25 @@ struct SwitchCarrierView: View {
                         model.selectTarget(target)
                     }
                 } label: {
-                    VStack(spacing: 4) {
+                    VStack(spacing: 8) {
                         HStack(spacing: 8) {
                             CSCarrierLogoBadge(
                                 resourceName: target.logoResourceName,
                                 fallbackSystemName: target.iconName,
                                 fallbackColors: [target.accent, target.accent.opacity(0.72)],
-                                size: 32
+                                size: 34
                             )
-                            Text(target.title)
-                                .font(.subheadline.weight(.bold))
-                                .foregroundStyle(.primary)
-                                .lineLimit(1)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(target.title)
+                                    .font(.subheadline.weight(.bold))
+                                    .foregroundStyle(.primary)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.85)
+                                Text(target.code)
+                                    .font(.caption2.monospaced())
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                            }
                             Spacer(minLength: 0)
                             if isActive {
                                 Text("当前")
@@ -405,18 +412,13 @@ struct SwitchCarrierView: View {
                             }
                         }
 
-                        Text(target.code)
-                            .font(.caption2.weight(.semibold).monospaced())
-                            .foregroundStyle(target.accent.opacity(0.88))
-                            .frame(maxWidth: .infinity, alignment: .center)
-
                         Text(target.subtitle)
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                             .frame(maxWidth: .infinity, alignment: .center)
                     }
-                    .padding(.horizontal, 14)
+                    .padding(.horizontal, 13)
                     .padding(.vertical, 12)
                     .frame(maxWidth: .infinity)
                     .csGlassSurface(
@@ -451,7 +453,7 @@ struct SwitchCarrierView: View {
                 CSIconBadge(systemName: target.iconName, colors: [target.accent, target.accent.opacity(0.72)], size: 40)
 
                 VStack(alignment: .leading, spacing: 3) {
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    HStack(alignment: .center, spacing: 6) {
                         Text(target.title)
                             .font(.headline)
                             .foregroundStyle(.primary)
@@ -658,7 +660,7 @@ struct SwitchCarrierView: View {
                         CSHaptic.light()
                         apnSheetPreset = .custom
                     } label: {
-                        Text("更多 · 预付/自定义")
+                        Text("更多 · 自定义")
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(CSAPNPreset.custom.accent)
                             .lineLimit(1)
