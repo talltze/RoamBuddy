@@ -13,6 +13,8 @@
 #include <unistd.h>
 
 NSString * const CSCarrierBundleLinksPath = @"/private/var/mobile/Library/Carrier Bundles/BundleLinks";
+NSString * const CSCarrierPreferencesPath = @"/private/var/mobile/Library/Carrier Bundles/Library/Preferences";
+NSString * const CSCarrierOverlayPath = @"/private/var/mobile/Library/Carrier Bundles/Overlay";
 NSString * const CSCarrier1LinkName = @"Carrier1Bundle.bundle";
 NSString * const CSCarrier2LinkName = @"Carrier2Bundle.bundle";
 
@@ -38,6 +40,9 @@ NSString * const CSNonPublicNamedBundlePath = @"/System/Library/Carrier Bundles/
 @end
 
 @implementation CSOperationResult
+@end
+
+@implementation CSResetResult
 @end
 
 #pragma mark - Common Helpers
@@ -852,6 +857,110 @@ CSOperationResult *CSDeleteBackups(NSString *directoryPath,
     result.directoryModeAfter = after.directoryMode;
     result.lockedAfter = (after.directoryMode & 0222) == 0;
     result.warnings = warnings.copy;
+    return result;
+}
+
+CSResetResult *CSResetCarrierDirectories(NSArray<NSString *> *directories,
+                                         NSString *statusDirectoryPath,
+                                         NSString *linkName)
+{
+    CSResetResult *result = [CSResetResult new];
+    NSMutableArray<NSString *> *cleared = [NSMutableArray array];
+    NSMutableArray<NSString *> *warnings = [NSMutableArray array];
+    NSString *statusDir = WQCanonicalVarPath(statusDirectoryPath ?: CSCarrierBundleLinksPath);
+    if (!CSValidLinkName(linkName)) linkName = CSCarrier1LinkName;
+
+    NSUInteger processed = 0;
+    NSUInteger totalRemoved = 0;
+    BOOL allOK = YES;
+
+    for (NSString *rawDir in directories) {
+        NSString *dir = WQCanonicalVarPath(rawDir ?: @"");
+        if (!CSValidPath(dir)) {
+            allOK = NO;
+            [warnings addObject:[NSString stringWithFormat:@"路径无效：%@", rawDir ?: @"（空）"]];
+            continue;
+        }
+        NSString *shortName = dir.lastPathComponent;
+        wq_grant(dir);
+
+        struct stat st;
+        if (!CSLstat(dir, &st)) {
+            if (errno == ENOENT) {
+                processed++;
+                [cleared addObject:[NSString stringWithFormat:@"%@（目录不存在，已跳过）", dir]];
+                continue;
+            }
+            allOK = NO;
+            [warnings addObject:[NSString stringWithFormat:@"无法读取 %@：%@", shortName, CSErrorText(errno)]];
+            continue;
+        }
+
+        if (!S_ISDIR(st.st_mode)) {
+            allOK = NO;
+            [warnings addObject:[NSString stringWithFormat:@"%@ 不是目录，出于安全已跳过", shortName]];
+            continue;
+        }
+
+        if ((st.st_mode & S_IWUSR) == 0) {
+            NSString *unlockErr = nil;
+            unsigned int writableMode = (unsigned int)((st.st_mode & 0777) | S_IWUSR);
+            if (!CSSetDirectoryMode(dir, writableMode, &unlockErr)) {
+                allOK = NO;
+                [warnings addObject:[NSString stringWithFormat:@"无法解锁 %@：%@", shortName, unlockErr ?: @"权限不足"]];
+                continue;
+            }
+        }
+
+        NSString *listErr = nil;
+        NSArray<NSString *> *beforeItems = wq_list(dir, &listErr);
+        if (!beforeItems) {
+            allOK = NO;
+            [warnings addObject:[NSString stringWithFormat:@"无法列出 %@：%@", shortName, listErr ?: CSErrorText(errno)]];
+            continue;
+        }
+
+        if (beforeItems.count > 0) {
+            unsigned long long freed = 0;
+            BOOL purged = wq_purge_contents(dir, &freed);
+            NSArray<NSString *> *afterItems = wq_list(dir, NULL);
+            NSUInteger remaining = afterItems ? afterItems.count : (purged ? 0 : beforeItems.count);
+            NSUInteger removed = beforeItems.count >= remaining ? (beforeItems.count - remaining) : beforeItems.count;
+            totalRemoved += removed;
+
+            struct stat afterStat;
+            BOOL dirIntact = CSLstat(dir, &afterStat) && S_ISDIR(afterStat.st_mode);
+            if (!dirIntact) {
+                allOK = NO;
+                [warnings addObject:[NSString stringWithFormat:@"%@ 状态异常，请检查目录", shortName]];
+                continue;
+            }
+            if (!purged || remaining > 0) {
+                allOK = NO;
+                [warnings addObject:[NSString stringWithFormat:@"%@ 仍有 %lu 项未能删除", shortName, (unsigned long)remaining]];
+                continue;
+            }
+            processed++;
+            [cleared addObject:[NSString stringWithFormat:@"%@（已清空 %lu 项）", dir, (unsigned long)removed]];
+        } else {
+            processed++;
+            [cleared addObject:[NSString stringWithFormat:@"%@（本就为空）", dir]];
+        }
+    }
+
+    result.ok = allOK;
+    result.directoriesProcessed = processed;
+    result.itemsRemoved = totalRemoved;
+    result.clearedDirectories = cleared.copy;
+    result.warnings = warnings.copy;
+    result.status = CSInspectWorkspace(statusDir, linkName);
+    if (allOK) {
+        result.message = [NSString stringWithFormat:@"已清空 %lu 个运营商目录内的全部文件（共移除 %lu 项，3 个目录本身已保留并解锁为可写）。请立即重启 iPhone 使系统重建原厂配置。",
+                          (unsigned long)processed, (unsigned long)totalRemoved];
+    } else {
+        result.message = [NSString stringWithFormat:@"部分目录未能完全清空（已移除 %lu 项），请检查沙盒访问权限后重试。",
+                          (unsigned long)totalRemoved];
+    }
     return result;
 }
 

@@ -610,6 +610,72 @@ static void CSTestRealPLMNAndSystemInfo(void)
     CSRemoveWorkspace(w);
 }
 
+static void CSTestResetAllCarrierDirectories(void)
+{
+    CSTestWorkspace w = CSCreateWorkspace(@"reset-all");
+    NSString *prefs = [[w.root stringByAppendingPathComponent:@"Library"] stringByAppendingPathComponent:@"Preferences"];
+    NSString *overlay = [w.root stringByAppendingPathComponent:@"Overlay"];
+    NSString *missingDir = [w.root stringByAppendingPathComponent:@"NonExistentOverlay"];
+    CSMakeDirectory(prefs);
+    CSMakeDirectory(overlay);
+
+    // Populate BundleLinks with symlinks & backup, then lock 0555
+    NSString *link1 = [w.links stringByAppendingPathComponent:CSCarrier1LinkName];
+    NSString *link2 = [w.links stringByAppendingPathComponent:CSCarrier2LinkName];
+    NSString *bak = [w.links stringByAppendingPathComponent:@"Carrier1Bundle.bundle.carrierswitch.bak"];
+    CHECK(CSMakeSymlink(w.original, link1), "reset-all: create link1");
+    CHECK(CSMakeSymlink(w.nonPublic, link2), "reset-all: create link2");
+    CHECK(CSMakeSymlink(w.cmcc, bak), "reset-all: create backup symlink");
+    chmod(w.links.fileSystemRepresentation, 0555);
+
+    // Populate Preferences with regular file and nested subdirectory
+    NSString *prefFile = [prefs stringByAppendingPathComponent:@"com.apple.carrier.plist"];
+    NSString *prefSub = [prefs stringByAppendingPathComponent:@"Nested"];
+    CSMakeDirectory(prefSub);
+    NSString *prefSubFile = [prefSub stringByAppendingPathComponent:@"inner.plist"];
+    CHECK([@"a" writeToFile:prefFile atomically:YES encoding:NSUTF8StringEncoding error:nil], "reset-all: write pref file");
+    CHECK([@"b" writeToFile:prefSubFile atomically:YES encoding:NSUTF8StringEncoding error:nil], "reset-all: write nested pref file");
+
+    // Populate Overlay with cached plist
+    NSString *overlayFile = [overlay stringByAppendingPathComponent:@"device+carrier+46001.plist"];
+    CHECK([@"c" writeToFile:overlayFile atomically:YES encoding:NSUTF8StringEncoding error:nil], "reset-all: write overlay file");
+
+    // Record directory inodes before reset to prove root directories themselves are preserved
+    struct stat linksBefore, prefsBefore, overlayBefore;
+    CHECK(lstat(w.links.fileSystemRepresentation, &linksBefore) == 0, "reset-all: stat links before");
+    CHECK(lstat(prefs.fileSystemRepresentation, &prefsBefore) == 0, "reset-all: stat prefs before");
+    CHECK(lstat(overlay.fileSystemRepresentation, &overlayBefore) == 0, "reset-all: stat overlay before");
+
+    CSResetResult *res = CSResetCarrierDirectories(@[w.links, prefs, overlay, missingDir], w.links, CSCarrier1LinkName);
+    CHECK(res.ok, "reset-all: operation succeeds");
+    CHECK(res.directoriesProcessed == 4, "reset-all: all 4 directories processed (incl. missing skip)");
+    CHECK(res.itemsRemoved == 6, "reset-all: removed 3 in BundleLinks + 2 top-level in Preferences + 1 in Overlay");
+    CHECK(res.warnings.count == 0, "reset-all: zero warnings");
+
+    // Root directories must still exist as directories with identical inodes
+    struct stat linksAfter, prefsAfter, overlayAfter;
+    CHECK(lstat(w.links.fileSystemRepresentation, &linksAfter) == 0 && S_ISDIR(linksAfter.st_mode), "reset-all: BundleLinks preserved");
+    CHECK(linksAfter.st_ino == linksBefore.st_ino, "reset-all: BundleLinks same inode");
+    CHECK((linksAfter.st_mode & S_IWUSR) != 0, "reset-all: BundleLinks unlocked and left writable");
+    CHECK(lstat(prefs.fileSystemRepresentation, &prefsAfter) == 0 && S_ISDIR(prefsAfter.st_mode), "reset-all: Preferences preserved");
+    CHECK(prefsAfter.st_ino == prefsBefore.st_ino, "reset-all: Preferences same inode");
+    CHECK(lstat(overlay.fileSystemRepresentation, &overlayAfter) == 0 && S_ISDIR(overlayAfter.st_mode), "reset-all: Overlay preserved");
+    CHECK(overlayAfter.st_ino == overlayBefore.st_ino, "reset-all: Overlay same inode");
+
+    // Every directory must now be completely empty
+    NSFileManager *fm = NSFileManager.defaultManager;
+    CHECK([fm contentsOfDirectoryAtPath:w.links error:nil].count == 0, "reset-all: BundleLinks empty");
+    CHECK([fm contentsOfDirectoryAtPath:prefs error:nil].count == 0, "reset-all: Preferences empty");
+    CHECK([fm contentsOfDirectoryAtPath:overlay error:nil].count == 0, "reset-all: Overlay empty");
+
+    // Symlink targets outside BundleLinks must remain completely untouched
+    CHECK([fm fileExistsAtPath:w.original], "reset-all: external target 45412 untouched");
+    CHECK([fm fileExistsAtPath:w.cmcc], "reset-all: external target 46000 untouched");
+    CHECK([fm fileExistsAtPath:w.nonPublic], "reset-all: external target NonPublic untouched");
+
+    CSRemoveWorkspace(w);
+}
+
 int main(void)
 {
     @autoreleasepool {
@@ -628,6 +694,7 @@ int main(void)
         CSTestOnlyNewestAutomaticBackupIsKept();
         CSTestDeleteBackups();
         CSTestRealPLMNAndSystemInfo();
+        CSTestResetAllCarrierDirectories();
     }
     if (failures) {
         fprintf(stderr, "\n%d of %d checks failed\n", failures, checks);

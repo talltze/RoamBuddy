@@ -291,7 +291,7 @@ struct SwitchCarrierView: View {
                     .font(.title3.bold())
                     .foregroundStyle(.primary)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.82)
+                    .minimumScaleFactor(0.68)
 
                 HStack(spacing: 5) {
                     Circle()
@@ -355,7 +355,7 @@ struct SwitchCarrierView: View {
                 Image(systemName: "cpu")
                     .font(.caption2.weight(.bold))
                     .foregroundStyle(.blue)
-                Text("Apple C 系列基带首选")
+                Text("C 系列基带首选")
                     .font(.caption.weight(.bold))
                     .foregroundStyle(.primary.opacity(0.78))
                 Spacer(minLength: 0)
@@ -378,7 +378,7 @@ struct SwitchCarrierView: View {
                         model.selectTarget(target)
                     }
                 } label: {
-                    VStack(alignment: .leading, spacing: 9) {
+                    VStack(spacing: 4) {
                         HStack(spacing: 8) {
                             CSCarrierLogoBadge(
                                 resourceName: target.logoResourceName,
@@ -405,14 +405,20 @@ struct SwitchCarrierView: View {
                             }
                         }
 
+                        Text(target.code)
+                            .font(.caption2.weight(.semibold).monospaced())
+                            .foregroundStyle(target.accent.opacity(0.88))
+                            .frame(maxWidth: .infinity, alignment: .center)
+
                         Text(target.subtitle)
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
+                            .frame(maxWidth: .infinity, alignment: .center)
                     }
                     .padding(.horizontal, 14)
-                    .padding(.vertical, 14)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, 12)
+                    .frame(maxWidth: .infinity)
                     .csGlassSurface(
                         cornerRadius: 20,
                         interactive: true,
@@ -445,9 +451,20 @@ struct SwitchCarrierView: View {
                 CSIconBadge(systemName: target.iconName, colors: [target.accent, target.accent.opacity(0.72)], size: 40)
 
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(target.title)
-                        .font(.headline)
-                        .foregroundStyle(.primary)
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text(target.title)
+                            .font(.headline)
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.82)
+                        Text(target.code)
+                            .font(.caption2.weight(.semibold).monospaced())
+                            .foregroundStyle(target.accent.opacity(0.9))
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(target.accent.opacity(0.12), in: Capsule())
+                            .fixedSize()
+                    }
                     Text(target.subtitle)
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -505,12 +522,12 @@ struct SwitchCarrierView: View {
                         Image(systemName: "arrow.right")
                             .font(.caption2.bold())
                             .foregroundStyle(.tertiary)
-                        Text(model.selectedTarget.shortName)
+                        Text(model.selectedTarget.previewLabel)
                             .font(.caption.weight(.bold))
                             .foregroundStyle(model.selectedTarget.accent)
                             .lineLimit(1)
                     }
-                    .minimumScaleFactor(0.82)
+                    .minimumScaleFactor(0.62)
 
                     Spacer(minLength: 6)
 
@@ -566,7 +583,7 @@ struct SwitchCarrierView: View {
                             Text(model.switchButtonTitle)
                                 .font(.headline)
                                 .lineLimit(1)
-                                .minimumScaleFactor(0.85)
+                                .minimumScaleFactor(0.75)
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 8)

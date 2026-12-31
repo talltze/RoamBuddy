@@ -5,7 +5,7 @@
 <h1 align="center">漫游助手 · RoamBuddy</h1>
 
 <p align="center">
-  <a href="https://github.com/talltze/RoamBuddy/releases/latest"><img src="https://img.shields.io/badge/version-1.0.2-0A84FF" alt="Version"></a>
+  <a href="https://github.com/talltze/RoamBuddy/releases/latest"><img src="https://img.shields.io/badge/version-1.0.3-0A84FF" alt="Version"></a>
   <a href="https://github.com/campsv/CarrierSwitch"><img src="https://img.shields.io/badge/based%20on-campsv%2FCarrierSwitch-blue?logo=github" alt="Upstream"></a>
   <a href="#兼容性"><img src="https://img.shields.io/badge/iOS-26.0%2B-black?logo=apple" alt="iOS 26.0+"></a>
   <a href="https://github.com/talltze/RoamBuddy"><img src="https://img.shields.io/badge/Swift-SwiftUI-orange?logo=swift" alt="SwiftUI"></a>
@@ -19,9 +19,9 @@
 
 | 模块 | 说明 |
 | --- | --- |
-| 选择漫游提供商 | 首页直出双卡状态与 3 张核心漫游提供商卡：**高通基带首选**（`NonPublic` · CMHK / CTM 通用）与 **Apple C 系列基带首选**（**中国移动** CMHK / CTM 适用、**中国联通** CTM 适用），支持切换前自动备份与切后锁定 `0555` |
+| 选择漫游提供商 | 首页直出双卡状态与 3 张核心漫游提供商卡：**高通基带首选**（`NonPublicNetwork` `315010` · CMHK / CTM 通用）与 **C 系列基带首选**（**中国移动** `46000` CMHK / CTM 适用、**中国联通** `46001` CTM 适用），支持切换前自动备份与切后锁定 `0555` |
 | APN 描述文件生成 | 在锁定运营商后没有 5G SA 或者无网络时，通过首页快捷入口（`CMHK` / `CTM` / `更多 · 预付/自定义`）纯本地生成标准 Apple `com.apple.cellular` 描述文件，内置本机 `127.0.0.1` 回环服务一键拉起 Safari 安装，支持导出文件、源码预览与双卡限制提醒 |
-| 双卡备份与原厂恢复 | 独立「备份恢复」标签将卡1、卡2备份纵向平铺展示，支持一键还原、自动另存当前链接与清理旧自动备份；底部折叠提供无备份时的 `CMHK` / `CTM` 原厂配置快速还原 |
+| 备份恢复与一键还原 | 独立「备份恢复」页提供双卡快照总览、统一历史备份库与应急恢复区：常驻展示无备份时的 `CMHK` / `CTM` 单卡原厂恢复，并支持「还原所有配置」一键清空 `BundleLinks` / `Library/Preferences` / `Overlay` 目录内全部文件（保留目录本身），重启重建原厂配置 |
 | 沙盒排查与自动更新 | 内置 `worse_query` / `hotd0g` 调度策略切换、`hotd0g` 中转文件夹设置、LiveContainer 访问缓存修复、诊断日志导出，以及设置页底部的 GitHub Releases 自动检查更新 |
 
 ## 下载与安装

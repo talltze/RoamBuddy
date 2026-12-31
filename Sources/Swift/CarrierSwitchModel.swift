@@ -57,7 +57,7 @@ enum CarrierTarget: String, CaseIterable, Identifiable {
         case .unicom: return "中国联通"
         case .telecom: return "中国电信"
         case .cbn: return "中国广电"
-        case .nonPublic: return "NonPublic"
+        case .nonPublic: return "NonPublicNetwork"
         }
     }
 
@@ -69,7 +69,7 @@ enum CarrierTarget: String, CaseIterable, Identifiable {
         case .unicom: return "中国联通"
         case .telecom: return "中国电信"
         case .cbn: return "中国广电"
-        case .nonPublic: return "NonPublic"
+        case .nonPublic: return "NonPublicNetwork"
         }
     }
 
@@ -83,6 +83,11 @@ enum CarrierTarget: String, CaseIterable, Identifiable {
         case .cbn: return "46015"
         case .nonPublic: return "315010"
         }
+    }
+
+    /// 执行切换预览行用（带 PLMN 代码，如 "中国移动 46000" / "中国联通 46001" / "NonPublicNetwork 315010"）
+    var previewLabel: String {
+        "\(shortName) \(code)"
     }
 
     var subtitle: String {
@@ -234,16 +239,16 @@ struct CarrierDescriptor {
         case "315010":
             return CarrierDescriptor(
                 shortName: "315010",
-                fullName: "NonPublic",
+                fullName: "NonPublicNetwork",
                 code: "315010",
-                previewLabel: "NonPublic 315010",
+                previewLabel: "NonPublicNetwork 315010",
                 iconName: CarrierTarget.nonPublic.iconName,
                 logoResourceName: nil
             )
         case "NonPublicNetwork.bundle":
             return CarrierDescriptor(
-                shortName: "NonPublic",
-                fullName: "NonPublic",
+                shortName: "NonPublicNetwork",
+                fullName: "NonPublicNetwork",
                 code: "NonPublicNetwork",
                 previewLabel: "NonPublicNetwork",
                 iconName: CarrierTarget.nonPublic.iconName,
@@ -287,6 +292,7 @@ struct OperationSummary: Identifiable {
     enum Kind: Equatable {
         case switched
         case restored
+        case resetAll
     }
 
     let id = UUID()
@@ -759,6 +765,57 @@ final class CarrierSwitchModel: ObservableObject {
         }
     }
 
+    /// 还原所有运营商配置：清空 BundleLinks、Library/Preferences、Overlay 三个目录内的全部文件（保留三个目录本身），清空后提示重启。
+    func resetAllCarrierConfigs() {
+        guard !isWorking else { return }
+        let slot = selectedSlot
+        let linksDir = bundleLinksDirectory
+        let targetDirs = [
+            CSCarrierBundleLinksPath,
+            CSCarrierPreferencesPath,
+            CSCarrierOverlayPath
+        ]
+        isWorking = true
+        writeGeneration += 1
+
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let result = CSResetCarrierDirectories(targetDirs, linksDir, slot.linkName)
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.isWorking = false
+                if let nextStatus = result.status {
+                    self.applyStatus(nextStatus, slot: slot)
+                }
+                if result.ok {
+                    CSHaptic.success()
+                    self.markMutationTimestamp()
+                    if !self.backupRecords.isEmpty {
+                        self.backupRecords = []
+                        self.saveBackupRecords()
+                    }
+                    self.operationSummary = OperationSummary(
+                        kind: .resetAll,
+                        title: "已还原所有配置",
+                        message: "已清空 3 个运营商目录内的全部文件（目录本身完整保留），请立即重启 iPhone 让系统重建原厂运营商配置。",
+                        before: nil,
+                        after: "共清空 \(result.itemsRemoved) 项（\(result.directoriesProcessed) 个目录已保留）",
+                        backupName: result.clearedDirectories.joined(separator: "\n"),
+                        savedCurrentAs: nil,
+                        warnings: result.warnings,
+                        directoryModeAfter: result.status?.directoryModeString
+                    )
+                } else {
+                    CSHaptic.error()
+                    let detail = result.warnings.isEmpty
+                        ? result.message
+                        : "\(result.message)\n\n" + result.warnings.joined(separator: "\n")
+                    self.alert = ModelAlert(title: "还原所有配置未完成", message: detail)
+                }
+                self.refresh()
+            }
+        }
+    }
+
     // MARK: - 备份恢复与删除
 
     func oldAutomaticBackups(for slot: CarrierSlot) -> [CSBackupItem] {
@@ -918,6 +975,9 @@ final class CarrierSwitchModel: ObservableObject {
         case .restored:
             title = "已恢复备份"
             message = "\(slot.title) 的 \(slot.linkName) 已恢复为 \(after.summaryLabel)。请重启 iPhone 生效。"
+        case .resetAll:
+            title = "已还原所有配置"
+            message = "已清空 3 个运营商目录内的全部文件，请立即重启 iPhone 重建原厂配置。"
         }
         return OperationSummary(
             kind: kind,

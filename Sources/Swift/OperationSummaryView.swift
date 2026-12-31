@@ -13,6 +13,7 @@ struct OperationSummaryView: View {
         switch summary.kind {
         case .switched: return .green
         case .restored: return .teal
+        case .resetAll: return .orange
         }
     }
 
@@ -20,6 +21,7 @@ struct OperationSummaryView: View {
         switch summary.kind {
         case .switched: return "checkmark"
         case .restored: return "arrow.uturn.backward"
+        case .resetAll: return "arrow.counterclockwise"
         }
     }
 
@@ -65,12 +67,12 @@ struct OperationSummaryView: View {
                                 Spacer()
                             }
                         }
-                        detailRow(label: "当前指向", value: summary.after, emphasized: true)
+                        detailRow(label: summary.kind == .resetAll ? "清理结果" : "当前指向", value: summary.after, emphasized: true)
 
                         if let mode = summary.directoryModeAfter {
                             Divider().opacity(0.4)
                             HStack {
-                                Label("BundleLinks 权限", systemImage: "lock.fill")
+                                Label("BundleLinks 权限", systemImage: summary.kind == .resetAll ? "lock.open.fill" : "lock.fill")
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                                 Spacer()
@@ -81,7 +83,14 @@ struct OperationSummaryView: View {
 
                         if let backupName = summary.backupName {
                             Divider().opacity(0.4)
-                            monoBlock(title: summary.kind == .restored ? "使用的备份" : "已保存备份", value: backupName)
+                            let blockTitle: String = {
+                                switch summary.kind {
+                                case .restored: return "使用的备份"
+                                case .switched: return "已保存备份"
+                                case .resetAll: return "已处理目录（目录本身均保留）"
+                                }
+                            }()
+                            monoBlock(title: blockTitle, value: backupName)
                         }
 
                         if let savedCurrentAs = summary.savedCurrentAs {
@@ -111,7 +120,7 @@ struct OperationSummaryView: View {
                         .csGlassSurface(cornerRadius: 20, interactive: false, tint: Color.orange.opacity(0.12))
                     }
 
-                    Label("请重启 iPhone 使新配置生效", systemImage: "power")
+                    Label(summary.kind == .resetAll ? "请立即重启 iPhone 以重建原厂配置" : "请重启 iPhone 使新配置生效", systemImage: "power")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.blue)
                         .padding(.horizontal, 14)

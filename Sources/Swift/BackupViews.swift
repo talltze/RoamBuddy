@@ -1,6 +1,6 @@
 //
 //  BackupViews.swift
-//  RoamBuddy（漫游助手）—— Tab 2：双卡纵向平铺备份恢复中心与原厂恢复
+//  RoamBuddy（漫游助手）—— Tab 2：双卡快照总览、时间线备份库与应急重置中心
 //
 
 import SwiftUI
@@ -8,19 +8,27 @@ import SwiftUI
 private enum CSBackupAlert: Identifiable {
     case restore(CSBackupItem, CarrierSlot)
     case delete(CSBackupItem, CarrierSlot)
-    case cleanOld([CSBackupItem], CarrierSlot)
+    case cleanAllOld([(CarrierSlot, [CSBackupItem])])
     case restoreStock(CarrierTarget, CarrierSlot)
+    case resetAll
     case error(ModelAlert)
 
     var id: String {
         switch self {
         case .restore(let item, let slot): return "restore-\(slot.rawValue)-\(item.name)"
         case .delete(let item, let slot): return "delete-\(slot.rawValue)-\(item.name)"
-        case .cleanOld(_, let slot): return "clean-old-\(slot.rawValue)"
+        case .cleanAllOld: return "clean-all-old"
         case .restoreStock(let target, let slot): return "stock-\(slot.rawValue)-\(target.rawValue)"
+        case .resetAll: return "reset-all-carrier-configs"
         case .error(let alert): return "error-\(alert.id)"
         }
     }
+}
+
+private struct CSSlotBackupEntry: Identifiable {
+    let slot: CarrierSlot
+    let item: CSBackupItem
+    var id: String { "\(slot.rawValue)-\(item.name)" }
 }
 
 struct BackupManagementView: View {
@@ -29,11 +37,39 @@ struct BackupManagementView: View {
     @State private var stockTargetSlot: CarrierSlot
     @State private var activeAlert: CSBackupAlert?
     @State private var didSyncInitialSlot = false
-    @State private var showStockRestore = false
 
     init(initialSlot: CarrierSlot = .two, isRootTab: Bool = false) {
         self.isRootTab = isRootTab
         _stockTargetSlot = State(initialValue: initialSlot)
+    }
+
+    private var allEntries: [CSSlotBackupEntry] {
+        var list: [CSSlotBackupEntry] = []
+        for slot in CarrierSlot.allCases {
+            for item in model.backups(for: slot) {
+                list.append(CSSlotBackupEntry(slot: slot, item: item))
+            }
+        }
+        return list.sorted { lhs, rhs in
+            if lhs.item.savedAt != rhs.item.savedAt {
+                return lhs.item.savedAt > rhs.item.savedAt
+            }
+            if lhs.slot.rawValue != rhs.slot.rawValue {
+                return lhs.slot.rawValue < rhs.slot.rawValue
+            }
+            return lhs.item.name > rhs.item.name
+        }
+    }
+
+    private var oldAutomaticBySlot: [(CarrierSlot, [CSBackupItem])] {
+        CarrierSlot.allCases.compactMap { slot in
+            let old = model.oldAutomaticBackups(for: slot)
+            return old.isEmpty ? nil : (slot, old)
+        }
+    }
+
+    private var totalOldAutomaticCount: Int {
+        oldAutomaticBySlot.reduce(0) { $0 + $1.1.count }
     }
 
     var body: some View {
@@ -42,9 +78,9 @@ struct BackupManagementView: View {
 
             ScrollView {
                 VStack(spacing: 18) {
-                    slotBackupSection(for: .one)
-                    slotBackupSection(for: .two)
-                    manualStockRestoreCard
+                    dualSimOverviewStrip
+                    backupVaultSection
+                    emergencyRecoverySection
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
@@ -59,29 +95,6 @@ struct BackupManagementView: View {
         .navigationTitle(isRootTab ? "备份恢复" : "备份与恢复")
         .navigationBarTitleDisplayMode(isRootTab ? .large : .inline)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                let locked = model.isDirectoryLocked
-                let modeText = model.status?.directoryModeString ?? "—"
-                Button {
-                    CSHaptic.light()
-                    model.setBundleLinksLocked(!locked)
-                } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: locked ? "lock.fill" : "lock.open.fill")
-                            .font(.caption2.weight(.semibold))
-                        Text(locked ? "已锁 \(modeText)" : modeText)
-                            .font(.caption.weight(.semibold).monospacedDigit())
-                            .fixedSize()
-                    }
-                    .foregroundStyle(locked ? Color.orange : Color.green)
-                    .padding(.horizontal, 4)
-                }
-                .disabled(model.status?.accessReady != true || model.isWorking || model.isRefreshing)
-                .accessibilityLabel("切换 BundleLinks 权限锁")
-            }
-
-            ToolbarSpacer(.fixed, placement: .topBarTrailing)
-
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
                     CSHaptic.soft()
@@ -108,8 +121,8 @@ struct BackupManagementView: View {
             case .restore(let item, let slot):
                 let desc = CarrierDescriptor.describe(item.target)
                 return Alert(
-                    title: Text("恢复这个备份？"),
-                    message: Text("\(slot.title) 的 \(slot.linkName) 将指向 \(desc.summaryLabel)。当前链接会另存为新的自动备份。重启 iPhone 后生效。"),
+                    title: Text("恢复 \(slot.title) 备份？"),
+                    message: Text("\(slot.title)（\(slot.linkName)）将恢复指向 \(desc.summaryLabel)。当前链接会另存为新的自动备份，重启 iPhone 后生效。"),
                     primaryButton: .cancel(Text("取消")),
                     secondaryButton: .default(Text("确认恢复")) {
                         model.restoreBackup(named: item.name, slot: slot)
@@ -118,20 +131,21 @@ struct BackupManagementView: View {
             case .delete(let item, let slot):
                 let desc = CarrierDescriptor.describe(item.target)
                 return Alert(
-                    title: Text("删除这个备份？"),
-                    message: Text("将永久删除指向 \(desc.summaryLabel) 的备份符号链接，当前生效配置不受影响。"),
+                    title: Text("删除这份备份？"),
+                    message: Text("将永久删除 \(slot.title) 指向 \(desc.summaryLabel) 的备份符号链接，当前生效配置不受影响。"),
                     primaryButton: .cancel(Text("取消")),
                     secondaryButton: .destructive(Text("删除")) {
                         performDelete([item], slot: slot)
                     }
                 )
-            case .cleanOld(let items, let slot):
+            case .cleanAllOld(let groups):
+                let total = groups.reduce(0) { $0 + $1.1.count }
                 return Alert(
-                    title: Text("清理 \(items.count) 份旧的自动备份？"),
-                    message: Text("\(slot.title) 仅保留最新一份自动备份，手工备份与当前配置不受影响。"),
+                    title: Text("清理 \(total) 份旧的自动备份？"),
+                    message: Text("每个卡槽均会保留最新一份自动备份，手工备份与当前生效配置不受影响。"),
                     primaryButton: .cancel(Text("取消")),
-                    secondaryButton: .destructive(Text("删除")) {
-                        performDelete(items, slot: slot)
+                    secondaryButton: .destructive(Text("清理")) {
+                        performDeleteGroups(groups)
                     }
                 )
             case .restoreStock(let target, let slot):
@@ -141,6 +155,15 @@ struct BackupManagementView: View {
                     primaryButton: .cancel(Text("取消")),
                     secondaryButton: .default(Text("确认恢复")) {
                         model.restoreToStockTarget(target, slot: slot)
+                    }
+                )
+            case .resetAll:
+                return Alert(
+                    title: Text("确认还原所有配置？"),
+                    message: Text("将清空以下三个文件夹内的全部文件（不会删除这三个文件夹本身，并自动解锁目录权限）：\n\n• /var/mobile/Library/Carrier Bundles/BundleLinks\n• /var/mobile/Library/Carrier Bundles/Library/Preferences\n• /var/mobile/Library/Carrier Bundles/Overlay\n\n删除完成后必须重启 iPhone，系统将重新生成原厂运营商配置。"),
+                    primaryButton: .cancel(Text("取消")),
+                    secondaryButton: .destructive(Text("清空并还原")) {
+                        model.resetAllCarrierConfigs()
                     }
                 )
             case .error(let problem):
@@ -153,20 +176,29 @@ struct BackupManagementView: View {
         }
     }
 
-    // MARK: - 单卡备份区块（卡1 与 卡2 纵向平铺）
+    // MARK: - 1. 顶部双卡快照总览条（一眼掌握双卡当前指向与备份数）
 
-    private func slotBackupSection(for slot: CarrierSlot) -> some View {
-        let items = model.backups(for: slot)
-        let oldAuto = model.oldAutomaticBackups(for: slot)
+    private var dualSimOverviewStrip: some View {
+        HStack(spacing: 10) {
+            ForEach(CarrierSlot.allCases) { slot in
+                slotSnapshotTile(slot)
+            }
+        }
+    }
+
+    private func slotSnapshotTile(_ slot: CarrierSlot) -> some View {
         let desc = model.descriptor(for: slot)
+        let count = model.backups(for: slot).count
+        let isDataSlot = model.autoDetectedSlot == slot
+        let hasBackups = count > 0
 
-        return VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 7) {
-                Text("\(slot.title) 备份")
-                    .font(.system(size: 17, weight: .bold))
-                    .foregroundStyle(.primary)
+        return VStack(alignment: .leading, spacing: 7) {
+            HStack(spacing: 5) {
+                Text(slot.title)
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(hasBackups ? Color.blue : Color.secondary)
 
-                if model.autoDetectedSlot == slot {
+                if isDataSlot {
                     Text("数据卡")
                         .font(.system(size: 10, weight: .bold))
                         .foregroundStyle(.green)
@@ -175,70 +207,125 @@ struct BackupManagementView: View {
                         .background(Color.green.opacity(0.15), in: Capsule())
                 }
 
-                Text(desc.previewLabel)
-                    .font(.caption2.weight(.semibold))
+                Spacer(minLength: 0)
+
+                Text("\(count) 份")
+                    .font(.caption2.weight(.bold).monospacedDigit())
+                    .foregroundStyle(hasBackups ? Color.blue : Color.secondary)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 2)
+                    .background((hasBackups ? Color.blue : Color.secondary).opacity(0.12), in: Capsule())
+            }
+
+            HStack(spacing: 8) {
+                CSCarrierLogoBadge(
+                    resourceName: desc.logoResourceName,
+                    fallbackSystemName: desc.iconName,
+                    fallbackColors: (desc.code == "315010" || desc.code == "NonPublicNetwork")
+                        ? [CarrierTarget.nonPublic.accent, CarrierTarget.nonPublic.accent.opacity(0.72)]
+                        : [.blue, .indigo],
+                    size: 28
+                )
+
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(desc.fullName)
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.72)
+                    Text(desc.code)
+                        .font(.caption2.monospaced())
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+        }
+        .padding(13)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .csGlassSurface(cornerRadius: 20, interactive: false)
+    }
+
+    // MARK: - 2. 统一备份库（有备份按时间倒序带卡槽徽标展示，无备份单张精炼空态卡）
+
+    private var backupVaultSection: some View {
+        let entries = allEntries
+
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Text("历史备份")
+                    .font(.system(size: 18, weight: .bold))
+                    .foregroundStyle(.primary)
+
+                Text("共 \(entries.count) 份")
+                    .font(.caption2.weight(.semibold).monospacedDigit())
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 3)
                     .background(Color.primary.opacity(0.06), in: Capsule())
-                    .lineLimit(1)
 
                 Spacer(minLength: 4)
 
-                Text("\(items.count) 份")
-                    .font(.caption.weight(.medium).monospacedDigit())
-                    .foregroundStyle(.secondary)
+                if totalOldAutomaticCount > 0 {
+                    Button {
+                        CSHaptic.warning()
+                        activeAlert = .cleanAllOld(oldAutomaticBySlot)
+                    } label: {
+                        Label("清理旧备份 (\(totalOldAutomaticCount))", systemImage: "trash")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(.red)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                            .background(Color.red.opacity(0.11), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(model.isWorking)
+                }
             }
             .padding(.horizontal, 4)
 
-            if items.isEmpty {
-                emptySlotCard(for: slot)
+            if entries.isEmpty {
+                unifiedEmptyVaultCard
             } else {
-                if !oldAuto.isEmpty {
-                    Button(role: .destructive) {
-                        CSHaptic.warning()
-                        activeAlert = .cleanOld(oldAuto, slot)
-                    } label: {
-                        Label("清理 \(slot.title) 旧的自动备份（\(oldAuto.count) 份）", systemImage: "trash")
-                            .font(.caption.weight(.semibold))
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 5)
+                VStack(spacing: 10) {
+                    ForEach(entries) { entry in
+                        backupRowCard(entry.item, slot: entry.slot)
                     }
-                    .buttonStyle(.bordered)
-                    .tint(.red)
-                    .disabled(model.isWorking)
-                }
-
-                ForEach(items, id: \.name) { item in
-                    backupCard(item, slot: slot)
                 }
             }
         }
     }
 
-    private func emptySlotCard(for slot: CarrierSlot) -> some View {
+    private var unifiedEmptyVaultCard: some View {
         VStack(spacing: 8) {
-            Image(systemName: "clock.arrow.circlepath")
-                .font(.system(size: 28, weight: .medium))
-                .foregroundStyle(.secondary.opacity(0.55))
-            Text("\(slot.title) 暂无历史备份")
+            ZStack {
+                Circle()
+                    .fill(Color.blue.opacity(0.10))
+                    .frame(width: 42, height: 42)
+                Image(systemName: "clock.arrow.circlepath")
+                    .font(.system(size: 19, weight: .semibold))
+                    .foregroundStyle(.blue.opacity(0.8))
+            }
+            Text("暂无历史备份")
                 .font(.subheadline.weight(.bold))
-            Text("完成一次\(slot.title)切换后，原来的 \(slot.linkName) 符号链接会自动保存在这里，随时可一键还原。")
+            Text("在首页切换任意卡槽配置时，原符号链接会自动按卡1 / 卡2 隔离保存在这里，随时可一键回滚。")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 26)
+        .padding(.vertical, 18)
         .padding(.horizontal, 20)
         .csGlassSurface(cornerRadius: 22, interactive: false)
     }
 
-    private func backupCard(_ item: CSBackupItem, slot: CarrierSlot) -> some View {
+    private func backupRowCard(_ item: CSBackupItem, slot: CarrierSlot) -> some View {
         let desc = CarrierDescriptor.describe(item.target)
         let isRecorded = model.backupRecord(for: slot)?.name == item.name
-        return VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .top, spacing: 12) {
+        let slotColor: Color = (slot == .one) ? .blue : .indigo
+
+        return VStack(alignment: .leading, spacing: 11) {
+            HStack(alignment: .center, spacing: 11) {
                 CSCarrierLogoBadge(
                     resourceName: desc.logoResourceName,
                     fallbackSystemName: desc.iconName,
@@ -247,133 +334,209 @@ struct BackupManagementView: View {
                         : [.blue, .indigo],
                     size: 36
                 )
+
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 6) {
+                        badge(slot.title, color: slotColor)
                         Text(desc.fullName)
-                            .font(.subheadline.weight(.semibold))
+                            .font(.subheadline.weight(.bold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
                         if isRecorded {
-                            badge("应用备份", color: .teal)
+                            badge("最新", color: .teal)
                         } else if !item.automatic {
-                            badge("手工备份", color: .secondary)
-                        } else {
-                            badge("自动备份", color: .blue)
+                            badge("手工", color: .secondary)
                         }
                     }
-                    Text("指向 · \(desc.code)")
-                        .font(.caption.monospaced())
-                        .foregroundStyle(.secondary)
-                }
-                Spacer(minLength: 0)
-            }
 
-            VStack(alignment: .leading, spacing: 3) {
-                Text(item.name)
-                    .font(.caption2.monospaced())
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
-                    .truncationMode(.middle)
-                Text(item.target)
-                    .font(.caption2.monospaced())
-                    .foregroundStyle(.tertiary)
-                    .lineLimit(2)
-                    .truncationMode(.middle)
-            }
-
-            HStack(spacing: 10) {
-                Spacer(minLength: 0)
-                Button(role: .destructive) {
-                    CSHaptic.warning()
-                    activeAlert = .delete(item, slot)
-                } label: {
-                    Text("删除")
-                        .font(.subheadline.weight(.semibold))
+                    HStack(spacing: 6) {
+                        Text(desc.code)
+                            .font(.caption.monospaced())
+                            .foregroundStyle(.secondary)
+                        if item.savedAt > 0 {
+                            Text("·")
+                                .foregroundStyle(.tertiary)
+                            Text(formattedDate(item.savedAt))
+                                .font(.caption2.monospacedDigit())
+                                .foregroundStyle(.tertiary)
+                        }
+                    }
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-                .disabled(model.isWorking)
+
+                Spacer(minLength: 4)
 
                 Button {
                     CSHaptic.light()
                     activeAlert = .restore(item, slot)
                 } label: {
                     Text("恢复")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.caption.weight(.bold))
+                        .padding(.horizontal, 4)
                 }
                 .buttonStyle(.glassProminent)
                 .tint(.blue)
                 .controlSize(.small)
                 .disabled(model.isWorking)
+
+                Button(role: .destructive) {
+                    CSHaptic.warning()
+                    activeAlert = .delete(item, slot)
+                } label: {
+                    Image(systemName: "trash")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.red.opacity(0.85))
+                        .frame(width: 30, height: 30)
+                        .background(Color.red.opacity(0.10), in: Circle())
+                }
+                .buttonStyle(.plain)
+                .disabled(model.isWorking)
+                .accessibilityLabel("删除备份")
             }
+
+            Text(item.name)
+                .font(.caption2.monospaced())
+                .foregroundStyle(.tertiary)
+                .lineLimit(1)
+                .truncationMode(.middle)
         }
-        .padding(16)
+        .padding(14)
         .csGlassSurface(cornerRadius: 22, interactive: false)
     }
 
-    // MARK: - 无备份时手动恢复原厂配置（默认折叠，展开选卡槽 + 居中 CMHK / CTM）
+    // MARK: - 3. 应急恢复与彻底重置（层次分明：折叠单卡原厂恢复 + 独立彻底还原警示卡）
 
-    private var manualStockRestoreCard: some View {
+    private var emergencyRecoverySection: some View {
+        let accessReady = model.status?.accessReady == true
         let slotReady = model.statusBySlot[stockTargetSlot.rawValue]?.accessReady == true
             && model.statusBySlot[stockTargetSlot.rawValue]?.linkKind == .symbolicLink
 
-        return CSSectionCard(
-            footer: "若历史备份已删除，可点此展开将对应卡槽切回原厂配置；如需解除目录锁，可直接点右上角切换 0555 锁状态。"
-        ) {
-            DisclosureGroup(isExpanded: $showStockRestore) {
-                VStack(spacing: 11) {
-                    Picker("恢复目标卡槽", selection: $stockTargetSlot) {
-                        ForEach(CarrierSlot.allCases) { slot in
-                            Text("目标：\(slot.title)").tag(slot)
-                        }
-                    }
-                    .pickerStyle(.segmented)
+        return VStack(alignment: .leading, spacing: 11) {
+            Text("应急恢复")
+                .font(.system(size: 18, weight: .bold))
+                .foregroundStyle(.primary)
+                .padding(.horizontal, 4)
 
-                    HStack(spacing: 10) {
-                        ForEach(CarrierTarget.stockRestoreTargets) { target in
-                            let isActive = model.isTargetActive(target, on: stockTargetSlot)
-                            let accent = target == .cmhk ? CSAPNPreset.cmhk.accent : CSAPNPreset.ctmPostpaid.accent
-                            Button {
-                                CSHaptic.light()
-                                activeAlert = .restoreStock(target, stockTargetSlot)
-                            } label: {
-                                HStack(spacing: 10) {
-                                    CSCarrierLogoBadge(
-                                        resourceName: target.logoResourceName,
-                                        fallbackSystemName: target.iconName,
-                                        fallbackColors: [accent, accent.opacity(0.72)],
-                                        size: 34
-                                    )
-                                    Text(target.title)
-                                        .font(.subheadline.weight(.bold))
-                                        .foregroundStyle(.primary)
-                                        .lineLimit(1)
-                                }
-                                .frame(maxWidth: .infinity, alignment: .center)
-                                .padding(.vertical, 12)
-                                .padding(.horizontal, 10)
-                                .background(accent.opacity(isActive ? 0.05 : 0.10), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                                .overlay {
-                                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                        .strokeBorder(accent.opacity(0.22), lineWidth: 0.7)
-                                }
-                            }
-                            .buttonStyle(.plain)
-                            .disabled(!slotReady || isActive || model.isWorking)
-                            .opacity(isActive ? 0.55 : 1.0)
-                        }
-                    }
-                }
-                .padding(.top, 12)
-            } label: {
+            // Card A: 单卡原厂恢复（常态化展开，不支持收起）
+            VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 10) {
                     CSIconBadge(systemName: "arrow.counterclockwise", colors: [.teal, .blue], size: 28)
                     Text("无备份时手动恢复原厂配置")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.primary)
+                    Spacer(minLength: 0)
+                }
+
+                Picker("恢复目标卡槽", selection: $stockTargetSlot) {
+                    ForEach(CarrierSlot.allCases) { slot in
+                        Text("目标：\(slot.title)").tag(slot)
+                    }
+                }
+                .pickerStyle(.segmented)
+
+                HStack(spacing: 10) {
+                    ForEach(CarrierTarget.stockRestoreTargets) { target in
+                        let isActive = model.isTargetActive(target, on: stockTargetSlot)
+                        let accent = target == .cmhk ? CSAPNPreset.cmhk.accent : CSAPNPreset.ctmPostpaid.accent
+                        Button {
+                            CSHaptic.light()
+                            activeAlert = .restoreStock(target, stockTargetSlot)
+                        } label: {
+                            HStack(spacing: 10) {
+                                CSCarrierLogoBadge(
+                                    resourceName: target.logoResourceName,
+                                    fallbackSystemName: target.iconName,
+                                    fallbackColors: [accent, accent.opacity(0.72)],
+                                    size: 34
+                                )
+                                Text(target.title)
+                                    .font(.subheadline.weight(.bold))
+                                    .foregroundStyle(.primary)
+                                    .lineLimit(1)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .center)
+                            .padding(.vertical, 12)
+                            .padding(.horizontal, 10)
+                            .background(accent.opacity(isActive ? 0.05 : 0.10), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                    .strokeBorder(accent.opacity(0.22), lineWidth: 0.7)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(!slotReady || isActive || model.isWorking)
+                        .opacity(isActive ? 0.55 : 1.0)
+                    }
                 }
             }
-            .tint(.secondary)
             .padding(15)
+            .csGlassSurface(cornerRadius: 22, interactive: false)
+
+            // Card B: 还原所有配置（独立警示玻璃卡，清晰列明 3 个清空目录并强调不删目录本身）
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 10) {
+                    CSIconBadge(systemName: "arrow.counterclockwise.circle.fill", colors: [.red, .orange], size: 32)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("还原所有配置")
+                            .font(.subheadline.weight(.bold))
+                            .foregroundStyle(.primary)
+                        Text("清空以下 3 个目录内所有文件，保留目录本身")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer(minLength: 4)
+                    Text("需重启")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(.orange)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3)
+                        .background(Color.orange.opacity(0.15), in: Capsule())
+                }
+
+                HStack(spacing: 6) {
+                    dirChip("BundleLinks")
+                    dirChip("Library/Preferences")
+                    dirChip("Overlay")
+                }
+
+                Button {
+                    CSHaptic.warning()
+                    activeAlert = .resetAll
+                } label: {
+                    HStack(spacing: 7) {
+                        if model.isWorking {
+                            ProgressView().controlSize(.small)
+                        } else {
+                            Image(systemName: "trash")
+                        }
+                        Text("清空 3 个目录并还原原厂")
+                            .font(.subheadline.weight(.bold))
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 7)
+                }
+                .buttonStyle(.glassProminent)
+                .tint(.red)
+                .disabled(!accessReady || model.isWorking)
+            }
+            .padding(15)
+            .csGlassSurface(cornerRadius: 22, interactive: false, tint: Color.red.opacity(0.08))
+            .overlay {
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .strokeBorder(Color.red.opacity(0.18), lineWidth: 0.7)
+            }
         }
+    }
+
+    private func dirChip(_ title: String) -> some View {
+        Text(title)
+            .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .frame(maxWidth: .infinity)
+            .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
     }
 
     private func performDelete(_ items: [CSBackupItem], slot: CarrierSlot) {
@@ -383,6 +546,30 @@ struct BackupManagementView: View {
                 activeAlert = .error(problem)
             }
         }
+    }
+
+    private func performDeleteGroups(_ groups: [(CarrierSlot, [CSBackupItem])], index: Int = 0) {
+        guard index < groups.count else { return }
+        let (slot, items) = groups[index]
+        model.deleteBackups(named: items.map(\.name), slot: slot) { problem in
+            if let problem {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                    activeAlert = .error(problem)
+                }
+                return
+            }
+            performDeleteGroups(groups, index: index + 1)
+        }
+    }
+
+    private static let backupDateFormatter: DateFormatter = {
+        let fmt = DateFormatter()
+        fmt.dateFormat = "MM-dd HH:mm"
+        return fmt
+    }()
+
+    private func formattedDate(_ timestamp: time_t) -> String {
+        Self.backupDateFormatter.string(from: Date(timeIntervalSince1970: TimeInterval(timestamp)))
     }
 
     private func badge(_ text: String, color: Color) -> some View {

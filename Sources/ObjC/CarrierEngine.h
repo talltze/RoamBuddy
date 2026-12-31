@@ -3,6 +3,8 @@
 NS_ASSUME_NONNULL_BEGIN
 
 FOUNDATION_EXPORT NSString * const CSCarrierBundleLinksPath;
+FOUNDATION_EXPORT NSString * const CSCarrierPreferencesPath;
+FOUNDATION_EXPORT NSString * const CSCarrierOverlayPath;
 FOUNDATION_EXPORT NSString * const CSCarrier1LinkName;
 FOUNDATION_EXPORT NSString * const CSCarrier2LinkName;
 
@@ -75,6 +77,16 @@ typedef NS_ENUM(NSInteger, CSLinkKind) {
 @property (nonatomic, copy) NSArray<NSString *> *warnings;
 @end
 
+@interface CSResetResult : NSObject
+@property (nonatomic, assign) BOOL ok;
+@property (nonatomic, copy) NSString *message;
+@property (nonatomic, assign) NSUInteger directoriesProcessed;
+@property (nonatomic, assign) NSUInteger itemsRemoved;
+@property (nonatomic, copy) NSArray<NSString *> *clearedDirectories;
+@property (nonatomic, copy) NSArray<NSString *> *warnings;
+@property (nonatomic, strong, nullable) CSWorkspaceStatus *status;
+@end
+
 #pragma mark - Core Symlink Engine
 
 /// Reads one slot's live state (Carrier1Bundle.bundle or Carrier2Bundle.bundle)
@@ -115,6 +127,13 @@ FOUNDATION_EXPORT CSOperationResult *CSRestoreBackup(NSString *directoryPath,
 FOUNDATION_EXPORT CSOperationResult *CSDeleteBackups(NSString *directoryPath,
                                                      NSString *linkName,
                                                      NSArray<NSString *> *backupNames);
+
+/// Removes every file, symlink, and subdirectory inside each listed directory
+/// without deleting the directories themselves; unlocks read-only directories
+/// first and leaves them writable so CommCenter can rebuild stock configs on reboot.
+FOUNDATION_EXPORT CSResetResult *CSResetCarrierDirectories(NSArray<NSString *> *directories,
+                                                           NSString *statusDirectoryPath,
+                                                           NSString *linkName);
 
 /// Human-readable description of a carrier path, used by the UI.
 FOUNDATION_EXPORT NSString *CSDisplayNameForTarget(NSString *_Nullable target);
