@@ -242,7 +242,7 @@ struct BackupManagementView: View {
                 CSCarrierLogoBadge(
                     resourceName: desc.logoResourceName,
                     fallbackSystemName: desc.iconName,
-                    fallbackColors: desc.code == "NonPublicNetwork"
+                    fallbackColors: (desc.code == "315010" || desc.code == "NonPublicNetwork")
                         ? [CarrierTarget.nonPublic.accent, CarrierTarget.nonPublic.accent.opacity(0.72)]
                         : [.blue, .indigo],
                     size: 36

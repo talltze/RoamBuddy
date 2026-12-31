@@ -19,6 +19,7 @@ FOUNDATION_EXPORT NSString * const CSCTCNNamedBundlePath;
 FOUNDATION_EXPORT NSString * const CSCBNBundlePath;
 FOUNDATION_EXPORT NSString * const CSCBNNamedBundlePath;
 FOUNDATION_EXPORT NSString * const CSNonPublicBundlePath;
+FOUNDATION_EXPORT NSString * const CSNonPublicNamedBundlePath;
 
 typedef NS_ENUM(NSInteger, CSLinkKind) {
     CSLinkKindMissing = 0,

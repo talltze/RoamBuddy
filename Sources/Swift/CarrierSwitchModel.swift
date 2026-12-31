@@ -81,7 +81,7 @@ enum CarrierTarget: String, CaseIterable, Identifiable {
         case .unicom: return "46001"
         case .telecom: return "46003"
         case .cbn: return "46015"
-        case .nonPublic: return "NonPublicNetwork"
+        case .nonPublic: return "315010"
         }
     }
 
@@ -231,12 +231,21 @@ struct CarrierDescriptor {
                 iconName: CarrierTarget.ctm.iconName,
                 logoResourceName: "CarrierLogoCTM"
             )
+        case "315010":
+            return CarrierDescriptor(
+                shortName: "315010",
+                fullName: "NonPublic",
+                code: "315010",
+                previewLabel: "NonPublic 315010",
+                iconName: CarrierTarget.nonPublic.iconName,
+                logoResourceName: nil
+            )
         case "NonPublicNetwork.bundle":
             return CarrierDescriptor(
                 shortName: "NonPublic",
                 fullName: "NonPublic",
                 code: "NonPublicNetwork",
-                previewLabel: "NonPublic",
+                previewLabel: "NonPublicNetwork",
                 iconName: CarrierTarget.nonPublic.iconName,
                 logoResourceName: nil
             )

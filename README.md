@@ -5,7 +5,7 @@
 <h1 align="center">漫游助手 · RoamBuddy</h1>
 
 <p align="center">
-  <a href="https://github.com/talltze/RoamBuddy/releases/latest"><img src="https://img.shields.io/badge/version-1.0.1-0A84FF" alt="Version"></a>
+  <a href="https://github.com/talltze/RoamBuddy/releases/latest"><img src="https://img.shields.io/badge/version-1.0.2-0A84FF" alt="Version"></a>
   <a href="https://github.com/campsv/CarrierSwitch"><img src="https://img.shields.io/badge/based%20on-campsv%2FCarrierSwitch-blue?logo=github" alt="Upstream"></a>
   <a href="#兼容性"><img src="https://img.shields.io/badge/iOS-26.0%2B-black?logo=apple" alt="iOS 26.0+"></a>
   <a href="https://github.com/talltze/RoamBuddy"><img src="https://img.shields.io/badge/Swift-SwiftUI-orange?logo=swift" alt="SwiftUI"></a>

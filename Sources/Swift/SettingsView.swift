@@ -529,7 +529,7 @@ struct CompatibilityGuideView: View {
                 Section("LiveContainer 与切换说明") {
                     tipRow("默认 IPA 留空 Entitlements", "LiveContainer 运行时会自动继承宿主真实的 App Group，无需额外签名权限即可同时兼容 worse_query（iOS 26.0–27.3 beta 1）与 hotd0g（iOS 27+）。")
                     tipRow("hotd0g 中转文件夹", "若走 hotd0g 通道时提示缺少中转标记，在「设置 → 设置 hotd0g 中转文件夹」中选择「我的 iPhone」下的任意文件夹即可。")
-                    tipRow("基带配置推荐", "高通基带优先使用 NonPublic（NonPublicNetwork.bundle）；Apple C 系列自研基带优先选择中国移动（CMHK / CTM 适用）或中国联通（CTM 适用）。如需在无备份时手动切回原厂配置，可在「备份恢复」页底部展开操作。")
+                    tipRow("基带配置推荐", "高通基带优先使用 NonPublic（315010，指向 NonPublicNetwork.bundle）；Apple C 系列自研基带优先选择中国移动（CMHK / CTM 适用）或中国联通（CTM 适用）。如需在无备份时手动切回原厂配置，可在「备份恢复」页底部展开操作。")
                     tipRow("0555 目录锁与自动备份", "切换后自动锁定 BundleLinks（0555）可防止重启后被 CommCenter 覆盖回默认指向；原软链会自动按卡槽隔离备份，可随时在「备份恢复」页一键回滚。")
                 }
             }

@@ -28,7 +28,8 @@ NSString * const CSCTCNBundlePath = @"/System/Library/Carrier Bundles/iPhone/460
 NSString * const CSCTCNNamedBundlePath = @"/System/Library/Carrier Bundles/iPhone/ChinaTelecom_cn.bundle";
 NSString * const CSCBNBundlePath = @"/System/Library/Carrier Bundles/iPhone/46015";
 NSString * const CSCBNNamedBundlePath = @"/System/Library/Carrier Bundles/iPhone/CBN_cn.bundle";
-NSString * const CSNonPublicBundlePath = @"/System/Library/Carrier Bundles/iPhone/NonPublicNetwork.bundle";
+NSString * const CSNonPublicBundlePath = @"/System/Library/Carrier Bundles/iPhone/315010";
+NSString * const CSNonPublicNamedBundlePath = @"/System/Library/Carrier Bundles/iPhone/NonPublicNetwork.bundle";
 
 @implementation CSBackupItem
 @end
@@ -871,7 +872,7 @@ NSString *CSDisplayNameForTarget(NSString *target)
     if ([name isEqualToString:@"46003"] || [name isEqualToString:@"46005"] ||
         [name isEqualToString:@"46011"] || [name isEqualToString:@"ChinaTelecom_cn.bundle"]) return @"中国电信";
     if ([name isEqualToString:@"46015"] || [name isEqualToString:@"CBN_cn.bundle"]) return @"中国广电";
-    if ([name isEqualToString:@"NonPublicNetwork.bundle"]) return @"NonPublicNetwork";
+    if ([name isEqualToString:@"315010"] || [name isEqualToString:@"NonPublicNetwork.bundle"]) return @"NonPublicNetwork";
     return name.length ? name : trimmed;
 }
 
