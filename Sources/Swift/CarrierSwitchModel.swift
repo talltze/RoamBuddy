@@ -19,22 +19,18 @@ enum CarrierTarget: String, CaseIterable, Identifiable {
     case telecom
     case cbn
     case nonPublic
+    case custom
 
     var id: String { rawValue }
 
-    /// 首页 Apple C 系列基带首选双卡（移动适配 CMHK/CTM，联通适配 CTM）
+    /// 首页 C 系列基带首选双卡
     static var roamingProviderGridTargets: [CarrierTarget] {
         [.cmcc, .unicom]
     }
 
-    /// 备份恢复页「无备份时手动恢复原厂配置」港澳卡原厂列表
-    static var stockRestoreTargets: [CarrierTarget] {
-        [.cmhk, .ctm]
-    }
-
-    /// 首页可选的漫游提供商全集
+    /// 首页可选的漫游提供商全集（2×2 网格）
     static var roamingProviders: [CarrierTarget] {
-        [.nonPublic, .cmcc, .unicom]
+        [.nonPublic, .custom, .cmcc, .unicom]
     }
 
     var candidatePaths: [String] {
@@ -46,6 +42,7 @@ enum CarrierTarget: String, CaseIterable, Identifiable {
         case .telecom: return [CSCTCNBundlePath, CSCTCNNamedBundlePath]
         case .cbn: return [CSCBNBundlePath, CSCBNNamedBundlePath]
         case .nonPublic: return [CSNonPublicBundlePath]
+        case .custom: return []
         }
     }
 
@@ -58,6 +55,7 @@ enum CarrierTarget: String, CaseIterable, Identifiable {
         case .telecom: return "中国电信"
         case .cbn: return "中国广电"
         case .nonPublic: return "非公网络"
+        case .custom: return "自定义配置"
         }
     }
 
@@ -70,6 +68,7 @@ enum CarrierTarget: String, CaseIterable, Identifiable {
         case .telecom: return "中国电信"
         case .cbn: return "中国广电"
         case .nonPublic: return "非公网络"
+        case .custom: return "自定义配置"
         }
     }
 
@@ -82,10 +81,11 @@ enum CarrierTarget: String, CaseIterable, Identifiable {
         case .telecom: return "46003"
         case .cbn: return "46015"
         case .nonPublic: return "315010"
+        case .custom: return "手动 / 目录"
         }
     }
 
-    /// 执行切换预览行用（带 PLMN 代码，如 "中国移动 46000" / "中国联通 46001" / "NonPublicNetwork 315010"）
+    /// 执行切换预览行用（带 PLMN 代码，如 "中国移动 46000" / "中国联通 46001" / "非公网络 315010"）
     var previewLabel: String {
         "\(shortName) \(code)"
     }
@@ -99,6 +99,7 @@ enum CarrierTarget: String, CaseIterable, Identifiable {
         case .telecom: return "内地电信标准配置"
         case .cbn: return "内地广电标准配置"
         case .nonPublic: return "通用 SA 漫游配置 · CMHK / CTM 通用"
+        case .custom: return "手动输入或系统目录选择"
         }
     }
 
@@ -111,6 +112,7 @@ enum CarrierTarget: String, CaseIterable, Identifiable {
         case .telecom: return "network"
         case .cbn: return "tv.and.mediabox"
         case .nonPublic: return "antenna.radiowaves.left.and.right"
+        case .custom: return "slider.horizontal.3"
         }
     }
 
@@ -133,8 +135,50 @@ enum CarrierTarget: String, CaseIterable, Identifiable {
         case .unicom: return Color(red: 0.94, green: 0.32, blue: 0.22)
         case .telecom: return Color(red: 0.10, green: 0.42, blue: 0.86)
         case .cbn: return Color(red: 0.14, green: 0.68, blue: 0.58)
-        case .nonPublic: return Color(red: 0.44, green: 0.34, blue: 0.96)
+        case .nonPublic, .custom: return Color(red: 0.44, green: 0.34, blue: 0.96)
         }
+    }
+}
+
+/// 用户通过「自定义方案」（手动输入或系统目录列表）选定的目标运营商配置
+struct CustomCarrierTarget: Codable, Equatable {
+    let name: String
+    let path: String
+    let resolvedTarget: String?
+
+    init(name: String, path: String, resolvedTarget: String?) {
+        self.name = name
+        self.path = path
+        self.resolvedTarget = resolvedTarget
+    }
+
+    init(entry: CSCarrierBundleEntry) {
+        self.name = entry.name
+        self.path = entry.fullPath
+        self.resolvedTarget = entry.resolvedTarget
+    }
+
+    var descriptor: CarrierDescriptor {
+        CarrierDescriptor.describe(path)
+    }
+
+    /// 展示标题：优先识别常见中文/港澳名称，其次提取所指 Bundle 名称，兜底使用条目名
+    var displayTitle: String {
+        let desc = descriptor
+        if desc.fullName != desc.code {
+            return desc.fullName
+        }
+        if let resolved = resolvedTarget, !resolved.isEmpty {
+            let clean = resolved.replacingOccurrences(of: ".bundle", with: "")
+            if !clean.isEmpty { return clean }
+        }
+        let clean = name.replacingOccurrences(of: ".bundle", with: "")
+        return clean.isEmpty ? name : clean
+    }
+
+    var previewLabel: String {
+        if displayTitle == name { return name }
+        return "\(displayTitle) \(name)"
     }
 }
 
@@ -338,6 +382,7 @@ enum CSAccessRouteChoice: Int, CaseIterable, Identifiable {
 private enum DefaultsKey {
     static let backupRecords = "carrierswitch.glass.backupRecords.v2"
     static let selectedTarget = "carrierswitch.glass.selectedTarget.v1"
+    static let customTarget = "carrierswitch.glass.customTarget.v1"
     static let selectedSlot = "carrierswitch.glass.selectedSlot.v1"
     static let lockAfterSwitch = "carrierswitch.glass.lockAfterSwitch.v1"
     static let lastMutationEpoch = "carrierswitch.glass.lastMutationEpoch.v1"
@@ -355,6 +400,7 @@ final class CarrierSwitchModel: ObservableObject {
     @Published private(set) var autoDetectionMessage = "正在识别蜂窝数据卡…"
     @Published private(set) var autoDetectionDetail = ""
     @Published var selectedTarget: CarrierTarget = .nonPublic
+    @Published var customTarget: CustomCarrierTarget?
     @Published var lockAfterSwitch = true
 
     // 系统重启检测
@@ -377,10 +423,14 @@ final class CarrierSwitchModel: ObservableObject {
     private var writeGeneration = 0
 
     init() {
+        if let customData = defaults.data(forKey: DefaultsKey.customTarget),
+           let decodedCustom = try? JSONDecoder().decode(CustomCarrierTarget.self, from: customData) {
+            customTarget = decodedCustom
+        }
         if let savedTarget = defaults.string(forKey: DefaultsKey.selectedTarget),
            let target = CarrierTarget(rawValue: savedTarget),
            CarrierTarget.roamingProviders.contains(target) {
-            selectedTarget = target
+            selectedTarget = (target == .custom && customTarget == nil) ? .nonPublic : target
         }
         if let savedSlot = CarrierSlot(rawValue: defaults.integer(forKey: DefaultsKey.selectedSlot)) {
             selectedSlot = savedSlot
@@ -419,7 +469,39 @@ final class CarrierSwitchModel: ObservableObject {
     func isTargetActive(_ target: CarrierTarget, on slot: CarrierSlot) -> Bool {
         guard let current = statusBySlot[slot.rawValue]?.linkTarget else { return false }
         let normCurrent = normalizePath(current)
+        if target == .custom {
+            guard let custom = customTarget else { return false }
+            return normalizePath(custom.path) == normCurrent
+        }
         return target.candidatePaths.contains(where: { normalizePath($0) == normCurrent })
+    }
+
+    var selectedTargetPaths: [String] {
+        if selectedTarget == .custom {
+            return customTarget.map { [$0.path] } ?? []
+        }
+        return selectedTarget.candidatePaths
+    }
+
+    var selectedTargetTitle: String {
+        if selectedTarget == .custom {
+            return customTarget?.displayTitle ?? "自定义配置"
+        }
+        return selectedTarget.title
+    }
+
+    var selectedTargetCode: String {
+        if selectedTarget == .custom {
+            return customTarget?.name ?? "未选择"
+        }
+        return selectedTarget.code
+    }
+
+    var selectedTargetPreviewLabel: String {
+        if selectedTarget == .custom {
+            return customTarget?.previewLabel ?? "请选择自定义配置"
+        }
+        return selectedTarget.previewLabel
     }
 
     var isCurrentTargetSelected: Bool {
@@ -455,15 +537,20 @@ final class CarrierSwitchModel: ObservableObject {
     /// 底层引擎在目录已锁定时会自动临时解锁、切换并重新锁定 0555。
     var canSwitch: Bool {
         guard let status else { return false }
-        return status.accessReady && status.linkKind == .symbolicLink && !isCurrentTargetSelected && !isWorking
+        return status.accessReady
+            && status.linkKind == .symbolicLink
+            && !selectedTargetPaths.isEmpty
+            && !isCurrentTargetSelected
+            && !isWorking
     }
 
     var switchButtonTitle: String {
         if isWorking { return "正在切换…" }
         if let status, !status.accessReady { return "需要先完成权限授权" }
         if status?.linkKind != .symbolicLink { return "\(selectedSlot.title) 链接不可用" }
+        if selectedTarget == .custom && customTarget == nil { return "请选择自定义配置" }
         if isCurrentTargetSelected { return "\(selectedSlot.title) 当前已是此配置" }
-        return "切换 \(selectedSlot.title) → \(selectedTarget.shortName)"
+        return "切换 \(selectedSlot.title) → \(selectedTargetTitle)"
     }
 
     var needsRebootReminder: Bool {
@@ -656,6 +743,14 @@ final class CarrierSwitchModel: ObservableObject {
         defaults.set(target.rawValue, forKey: DefaultsKey.selectedTarget)
     }
 
+    func selectCustomTarget(_ target: CustomCarrierTarget) {
+        customTarget = target
+        if let data = try? JSONEncoder().encode(target) {
+            defaults.set(data, forKey: DefaultsKey.customTarget)
+        }
+        selectTarget(.custom)
+    }
+
     func setLockAfterSwitch(_ value: Bool) {
         lockAfterSwitch = value
         defaults.set(value, forKey: DefaultsKey.lockAfterSwitch)
@@ -692,7 +787,8 @@ final class CarrierSwitchModel: ObservableObject {
 
     func performSwitch() {
         guard canSwitch else { return }
-        let target = selectedTarget
+        let candidatePaths = selectedTargetPaths
+        guard !candidatePaths.isEmpty else { return }
         let slot = selectedSlot
         let backup = nextBackupName(slot: slot)
         let lock = lockAfterSwitch
@@ -701,7 +797,7 @@ final class CarrierSwitchModel: ObservableObject {
         writeGeneration += 1
 
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let result = CSSwitchLinkToCandidates(linksDir, slot.linkName, target.candidatePaths, backup, lock)
+            let result = CSSwitchLinkToCandidates(linksDir, slot.linkName, candidatePaths, backup, lock)
             DispatchQueue.main.async {
                 guard let self else { return }
                 self.isWorking = false

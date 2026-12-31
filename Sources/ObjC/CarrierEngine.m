@@ -3,6 +3,7 @@
 #import "WQAccessSafety.h"
 #import "WQHotdog.h"
 
+#include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
@@ -15,6 +16,7 @@
 NSString * const CSCarrierBundleLinksPath = @"/private/var/mobile/Library/Carrier Bundles/BundleLinks";
 NSString * const CSCarrierPreferencesPath = @"/private/var/mobile/Library/Carrier Bundles/Library/Preferences";
 NSString * const CSCarrierOverlayPath = @"/private/var/mobile/Library/Carrier Bundles/Overlay";
+NSString * const CSSystemCarrierBundlesPath = @"/System/Library/Carrier Bundles/iPhone";
 NSString * const CSCarrier1LinkName = @"Carrier1Bundle.bundle";
 NSString * const CSCarrier2LinkName = @"Carrier2Bundle.bundle";
 
@@ -43,6 +45,9 @@ NSString * const CSNonPublicNamedBundlePath = @"/System/Library/Carrier Bundles/
 @end
 
 @implementation CSResetResult
+@end
+
+@implementation CSCarrierBundleEntry
 @end
 
 #pragma mark - Common Helpers
@@ -962,6 +967,103 @@ CSResetResult *CSResetCarrierDirectories(NSArray<NSString *> *directories,
                           (unsigned long)totalRemoved];
     }
     return result;
+}
+
+static BOOL CSIsNumericPLMNName(NSString *name)
+{
+    if (name.length < 5) return NO;
+    for (NSUInteger i = 0; i < name.length; i++) {
+        unichar c = [name characterAtIndex:i];
+        if (c < '0' || c > '9') return NO;
+    }
+    return YES;
+}
+
+static BOOL CSValidBundleEntryName(NSString *name)
+{
+    if (![name isKindOfClass:NSString.class] || !name.length) return NO;
+    if ([name hasPrefix:@"."]) return NO;
+    if ([name containsString:@"/"] || [name rangeOfString:@"\0"].location != NSNotFound) return NO;
+    if ([name isEqualToString:@"."] || [name isEqualToString:@".."]) return NO;
+    return YES;
+}
+
+CSCarrierBundleEntry *_Nullable CSInspectCarrierBundleEntry(NSString *directoryPath, NSString *name)
+{
+    if (!CSValidPath(directoryPath) || ![name isKindOfClass:NSString.class]) return nil;
+    NSString *trimmed = [name stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    if (!CSValidBundleEntryName(trimmed)) return nil;
+
+    NSString *fullPath = [directoryPath stringByAppendingPathComponent:trimmed];
+    struct stat lst;
+    if (!CSLstat(fullPath, &lst)) return nil;
+
+    BOOL isSymlink = S_ISLNK(lst.st_mode);
+    NSString *resolvedTarget = nil;
+
+    if (isSymlink) {
+        struct stat tst;
+        if (stat(fullPath.fileSystemRepresentation, &tst) != 0) {
+            if (CSIsDenied(errno)) {
+                wq_grant(directoryPath);
+                if (stat(fullPath.fileSystemRepresentation, &tst) != 0) return nil;
+            } else {
+                return nil;
+            }
+        }
+        if (!S_ISDIR(tst.st_mode)) return nil;
+
+        NSString *rawLink = CSReadLink(fullPath);
+        if (rawLink.length) {
+            NSString *cleanLink = rawLink;
+            while (cleanLink.length > 1 && [cleanLink hasSuffix:@"/"]) {
+                cleanLink = [cleanLink substringToIndex:cleanLink.length - 1];
+            }
+            NSString *base = cleanLink.lastPathComponent;
+            if (base.length) resolvedTarget = base;
+        }
+    } else if (!S_ISDIR(lst.st_mode)) {
+        return nil;
+    }
+
+    CSCarrierBundleEntry *entry = [[CSCarrierBundleEntry alloc] init];
+    entry.name = trimmed;
+    entry.fullPath = fullPath;
+    entry.isSymlink = isSymlink;
+    entry.resolvedTarget = resolvedTarget;
+    entry.isNumericPLMN = CSIsNumericPLMNName(trimmed);
+    return entry;
+}
+
+NSArray<CSCarrierBundleEntry *> *CSListCarrierBundles(NSString *directoryPath)
+{
+    if (!CSValidPath(directoryPath)) return @[];
+
+    DIR *dir = opendir(directoryPath.fileSystemRepresentation);
+    if (!dir && CSIsDenied(errno)) {
+        wq_grant(directoryPath);
+        dir = opendir(directoryPath.fileSystemRepresentation);
+    }
+    if (!dir) return @[];
+
+    NSMutableArray<CSCarrierBundleEntry *> *entries = [NSMutableArray array];
+    struct dirent *ent = NULL;
+    while ((ent = readdir(dir)) != NULL) {
+        if (ent->d_name[0] == '.') continue;
+        NSString *entryName = [NSString stringWithUTF8String:ent->d_name];
+        if (!entryName.length) continue;
+        CSCarrierBundleEntry *entry = CSInspectCarrierBundleEntry(directoryPath, entryName);
+        if (entry) [entries addObject:entry];
+    }
+    closedir(dir);
+
+    [entries sortUsingComparator:^NSComparisonResult(CSCarrierBundleEntry *a, CSCarrierBundleEntry *b) {
+        if (a.isNumericPLMN != b.isNumericPLMN) {
+            return a.isNumericPLMN ? NSOrderedAscending : NSOrderedDescending;
+        }
+        return [a.name localizedStandardCompare:b.name];
+    }];
+    return entries.copy;
 }
 
 NSString *CSDisplayNameForTarget(NSString *target)

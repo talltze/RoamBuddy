@@ -5,6 +5,7 @@ NS_ASSUME_NONNULL_BEGIN
 FOUNDATION_EXPORT NSString * const CSCarrierBundleLinksPath;
 FOUNDATION_EXPORT NSString * const CSCarrierPreferencesPath;
 FOUNDATION_EXPORT NSString * const CSCarrierOverlayPath;
+FOUNDATION_EXPORT NSString * const CSSystemCarrierBundlesPath;
 FOUNDATION_EXPORT NSString * const CSCarrier1LinkName;
 FOUNDATION_EXPORT NSString * const CSCarrier2LinkName;
 
@@ -87,6 +88,14 @@ typedef NS_ENUM(NSInteger, CSLinkKind) {
 @property (nonatomic, strong, nullable) CSWorkspaceStatus *status;
 @end
 
+@interface CSCarrierBundleEntry : NSObject
+@property (nonatomic, copy) NSString *name;
+@property (nonatomic, copy) NSString *fullPath;
+@property (nonatomic, assign) BOOL isSymlink;
+@property (nonatomic, copy, nullable) NSString *resolvedTarget;
+@property (nonatomic, assign) BOOL isNumericPLMN;
+@end
+
 #pragma mark - Core Symlink Engine
 
 /// Reads one slot's live state (Carrier1Bundle.bundle or Carrier2Bundle.bundle)
@@ -134,6 +143,15 @@ FOUNDATION_EXPORT CSOperationResult *CSDeleteBackups(NSString *directoryPath,
 FOUNDATION_EXPORT CSResetResult *CSResetCarrierDirectories(NSArray<NSString *> *directories,
                                                            NSString *statusDirectoryPath,
                                                            NSString *linkName);
+
+/// Lists valid carrier bundle entries (numeric PLMN symlinks and .bundle directories)
+/// inside directoryPath (typically CSSystemCarrierBundlesPath).
+FOUNDATION_EXPORT NSArray<CSCarrierBundleEntry *> *CSListCarrierBundles(NSString *directoryPath);
+
+/// Validates and inspects a single carrier bundle entry by name inside directoryPath,
+/// returning nil when the name is invalid, missing, or does not resolve to a directory.
+FOUNDATION_EXPORT CSCarrierBundleEntry *_Nullable CSInspectCarrierBundleEntry(NSString *directoryPath,
+                                                                              NSString *name);
 
 /// Human-readable description of a carrier path, used by the UI.
 FOUNDATION_EXPORT NSString *CSDisplayNameForTarget(NSString *_Nullable target);

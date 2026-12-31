@@ -10,6 +10,7 @@ struct SwitchCarrierView: View {
     @EnvironmentObject private var updater: CSUpdateChecker
     @State private var showSwitchConfirm = false
     @State private var showRestoreConfirm = false
+    @State private var showCustomPicker = false
     @State private var apnSheetPreset: CSAPNPreset?
 
     var body: some View {
@@ -75,10 +76,13 @@ struct SwitchCarrierView: View {
                 ? "切换完成后会自动锁定 BundleLinks（0555）防重启还原。"
                 : "切换后保持当前目录权限不锁。"
             let autoUnlockNote = model.isDirectoryLocked ? "检测到目录已锁定，执行时将自动临时解锁。\n\n" : ""
-            Text("\(autoUnlockNote)\(model.selectedSlot.title)（\(model.selectedSlot.linkName)）将由 \(model.currentDescriptor.summaryLabel) 切换为 \(model.selectedTarget.title)（\(model.selectedTarget.code)）。\n\n原链接会自动备份；\(lockDesc)\n\n重启 iPhone 后生效。")
+            Text("\(autoUnlockNote)\(model.selectedSlot.title)（\(model.selectedSlot.linkName)）将由 \(model.currentDescriptor.summaryLabel) 切换为 \(model.selectedTargetTitle)（\(model.selectedTargetCode)）。\n\n原链接会自动备份；\(lockDesc)\n\n重启 iPhone 后生效。")
         }
         .sheet(item: $apnSheetPreset) { preset in
             APNProfileSheet(initialPreset: preset)
+        }
+        .sheet(isPresented: $showCustomPicker) {
+            CustomCarrierPickerSheet()
         }
         .alert("一键恢复 \(model.selectedSlot.title) 备份？", isPresented: $showRestoreConfirm) {
             Button("取消", role: .cancel) {}
@@ -322,7 +326,7 @@ struct SwitchCarrierView: View {
         .disabled(model.isWorking)
     }
 
-    // MARK: - 4. 选择漫游提供商
+    // MARK: - 4. 选择漫游提供商（2×2 完全对称网格）
 
     private var roamingProviderSection: some View {
         VStack(alignment: .leading, spacing: 9) {
@@ -337,19 +341,37 @@ struct SwitchCarrierView: View {
             }
             .padding(.horizontal, 4)
 
-            HStack(spacing: 6) {
-                Image(systemName: "cpu")
-                    .font(.caption2.weight(.bold))
-                    .foregroundStyle(CarrierTarget.nonPublic.accent)
-                Text("高通基带首选")
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(.primary.opacity(0.78))
-                Spacer(minLength: 0)
+            HStack(spacing: 10) {
+                HStack(spacing: 6) {
+                    Image(systemName: "cpu")
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(CarrierTarget.nonPublic.accent)
+                    Text("高通基带首选")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(.primary.opacity(0.78))
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 4)
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                HStack(spacing: 6) {
+                    Image(systemName: "slider.horizontal.3")
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(CarrierTarget.nonPublic.accent)
+                    Text("自定义方案")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(.primary.opacity(0.78))
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 4)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(.horizontal, 4)
             .padding(.top, 2)
 
-            nonPublicWideCard
+            HStack(spacing: 10) {
+                nonPublicCard
+                customTargetCard
+            }
 
             HStack(spacing: 6) {
                 Image(systemName: "cpu")
@@ -378,40 +400,37 @@ struct SwitchCarrierView: View {
                         model.selectTarget(target)
                     }
                 } label: {
-                    HStack(spacing: 10) {
+                    HStack(spacing: 8) {
                         CSCarrierLogoBadge(
                             resourceName: target.logoResourceName,
                             fallbackSystemName: target.iconName,
                             fallbackColors: [target.accent, target.accent.opacity(0.72)],
-                            size: 36
+                            size: 34
                         )
                         VStack(alignment: .leading, spacing: 2) {
                             Text(target.title)
-                                .font(.subheadline.weight(.bold))
+                                .font(.system(size: 14.5, weight: .bold))
                                 .foregroundStyle(.primary)
                                 .lineLimit(1)
-                                .minimumScaleFactor(0.85)
+                                .minimumScaleFactor(0.62)
+                                .allowsTightening(true)
                             Text(target.code)
                                 .font(.caption2.monospaced())
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
                         }
-                        Spacer(minLength: 0)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+
                         if isActive {
-                            Text("当前")
-                                .font(.system(size: 10, weight: .bold))
-                                .foregroundStyle(.green)
-                                .padding(.horizontal, 6)
-                                .padding(.vertical, 2)
-                                .background(Color.green.opacity(0.15), in: Capsule())
+                            activeCurrentBadge
                         } else {
                             Image(systemName: selected ? "checkmark.circle.fill" : "circle")
                                 .font(.subheadline)
                                 .foregroundStyle(selected ? target.accent : Color.secondary.opacity(0.35))
                         }
                     }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 15)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 14)
                     .frame(maxWidth: .infinity)
                     .csGlassSurface(
                         cornerRadius: 20,
@@ -430,7 +449,7 @@ struct SwitchCarrierView: View {
         }
     }
 
-    private var nonPublicWideCard: some View {
+    private var nonPublicCard: some View {
         let target = CarrierTarget.nonPublic
         let selected = model.selectedTarget == target
         let isActive = model.isTargetActive(target, on: model.selectedSlot)
@@ -441,37 +460,33 @@ struct SwitchCarrierView: View {
                 model.selectTarget(target)
             }
         } label: {
-            HStack(spacing: 10) {
-                CSIconBadge(systemName: target.iconName, colors: [target.accent, target.accent.opacity(0.72)], size: 36)
+            HStack(spacing: 8) {
+                CSIconBadge(systemName: target.iconName, colors: [target.accent, target.accent.opacity(0.72)], size: 34)
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(target.title)
-                        .font(.subheadline.weight(.bold))
+                        .font(.system(size: 14.5, weight: .bold))
                         .foregroundStyle(.primary)
                         .lineLimit(1)
+                        .minimumScaleFactor(0.62)
+                        .allowsTightening(true)
                     Text(target.code)
                         .font(.caption2.monospaced())
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
-
-                Spacer(minLength: 0)
+                .frame(maxWidth: .infinity, alignment: .leading)
 
                 if isActive {
-                    Text("当前")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(.green)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(Color.green.opacity(0.15), in: Capsule())
+                    activeCurrentBadge
                 } else {
                     Image(systemName: selected ? "checkmark.circle.fill" : "circle")
                         .font(.subheadline)
                         .foregroundStyle(selected ? target.accent : Color.secondary.opacity(0.35))
                 }
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 15)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 14)
             .frame(maxWidth: .infinity, alignment: .leading)
             .csGlassSurface(
                 cornerRadius: 20,
@@ -486,6 +501,76 @@ struct SwitchCarrierView: View {
             }
         }
         .buttonStyle(.plain)
+    }
+
+    private var customTargetCard: some View {
+        let target = CarrierTarget.custom
+        let accent = target.accent
+        let selected = model.selectedTarget == .custom && model.customTarget != nil
+        let isActive = model.isTargetActive(.custom, on: model.selectedSlot)
+        let titleText = model.customTarget?.displayTitle ?? "自定义配置"
+        let subText = model.customTarget?.name ?? "手动 / 目录"
+
+        return Button {
+            CSHaptic.light()
+            showCustomPicker = true
+        } label: {
+            HStack(spacing: 8) {
+                CSIconBadge(systemName: target.iconName, colors: [accent, accent.opacity(0.72)], size: 34)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(titleText)
+                        .font(.system(size: 14.5, weight: .bold))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.62)
+                        .allowsTightening(true)
+                    Text(subText)
+                        .font(.caption2.monospaced())
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                if isActive {
+                    activeCurrentBadge
+                } else if selected {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.subheadline)
+                        .foregroundStyle(accent)
+                } else {
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .csGlassSurface(
+                cornerRadius: 20,
+                interactive: true,
+                tint: selected ? accent.opacity(0.16) : nil
+            )
+            .overlay {
+                if selected {
+                    RoundedRectangle(cornerRadius: 20, style: .continuous)
+                        .strokeBorder(accent.opacity(0.45), lineWidth: 1.1)
+                }
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var activeCurrentBadge: some View {
+        Text("当前")
+            .font(.system(size: 9.5, weight: .bold))
+            .foregroundStyle(.green)
+            .padding(.horizontal, 5.5)
+            .padding(.vertical, 2.5)
+            .background(Color.green.opacity(0.15), in: Capsule())
+            .fixedSize()
     }
 
     // MARK: - 5. 执行切换
@@ -507,7 +592,7 @@ struct SwitchCarrierView: View {
                         Image(systemName: "arrow.right")
                             .font(.caption2.bold())
                             .foregroundStyle(.tertiary)
-                        Text(model.selectedTarget.previewLabel)
+                        Text(model.selectedTargetPreviewLabel)
                             .font(.caption.weight(.bold))
                             .foregroundStyle(model.selectedTarget.accent)
                             .lineLimit(1)
